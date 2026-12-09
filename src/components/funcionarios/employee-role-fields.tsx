@@ -1,0 +1,64 @@
+"use client";
+
+import { useId, useState } from "react";
+import { BriefcaseBusiness } from "lucide-react";
+import { ValidatedField } from "@/components/funcionarios/validated-field";
+import { cargosSemasc } from "@/lib/funcionarios/cargos-semasc";
+
+const simbolosPorCargo = new Map(
+  cargosSemasc.map(([cargo, simbolo]) => [cargo, simbolo]),
+);
+
+export function EmployeeRoleFields({
+  initialCargo,
+  initialDas,
+}: {
+  initialCargo: string;
+  initialDas: string;
+}) {
+  const listId = useId();
+  const [cargo, setCargo] = useState(initialCargo);
+  const [das, setDas] = useState(initialDas);
+
+  function updateCargo(nextCargo: string) {
+    const nextSymbol = simbolosPorCargo.get(nextCargo.trim());
+    const previousSymbol = simbolosPorCargo.get(cargo.trim());
+
+    setCargo(nextCargo);
+    if (nextSymbol) {
+      setDas(nextSymbol);
+    } else if (das === previousSymbol) {
+      setDas("");
+    }
+  }
+
+  return (
+    <>
+      <ValidatedField
+        id="employeeRole"
+        leadingIcon={<BriefcaseBusiness aria-hidden="true" />}
+        name="cargo"
+        label="Cargo / Profissão"
+        placeholder="Selecione ou digite um cargo"
+        list={listId}
+        defaultValue={initialCargo}
+        onChange={(event) => updateCargo(event.target.value)}
+      />
+      <datalist id={listId}>
+        {cargosSemasc.map(([name, symbol]) => (
+          <option key={name} value={name} label={symbol} />
+        ))}
+      </datalist>
+      <label>
+        Símbolo / Nº DAS
+        <input
+          id="employeeDas"
+          name="das"
+          placeholder="Ex.: DAS-2"
+          value={das}
+          onChange={(event) => setDas(event.target.value)}
+        />
+      </label>
+    </>
+  );
+}

@@ -55,6 +55,7 @@ import {
 } from "@/app/funcionarios/actions";
 import { DocumentLink as Link } from "@/components/funcionarios/document-link";
 import { EmployeeActionsMenu } from "@/components/funcionarios/employee-actions-menu";
+import { EmployeeRoleFields } from "@/components/funcionarios/employee-role-fields";
 import { HeaderClock } from "@/components/funcionarios/header-clock";
 import { MobileMenuControls } from "@/components/funcionarios/mobile-menu-controls";
 import { NoticeToast } from "@/components/funcionarios/notice-toast";
@@ -419,8 +420,12 @@ export function FuncionariosWorkspace({
         </main>
       </div>
 
-      {dialog.kind === "employee" ? (
-        <EmployeeDialog employee={dialog.employee ?? null} units={data.units} />
+      {dialog.kind === "employee" && canManageFuncionarios(profile.role) ? (
+        <EmployeeDialog
+          key={dialog.employee?.id ?? "new"}
+          employee={dialog.employee ?? null}
+          units={data.units}
+        />
       ) : null}
       {dialog.kind === "history" && dialog.employee ? (
         <HistoryDialog
@@ -1105,7 +1110,7 @@ function EmployeeDialog({
           <nav className="employee-section-nav" aria-label="Seções do cadastro">
             <a href="#employee-personal"><UserRound aria-hidden="true" /><span><strong>Dados Pessoais</strong><small>Identificação e contato</small></span></a>
             <a href="#employee-professional"><BriefcaseBusiness aria-hidden="true" /><span><strong>Vínculo Profissional</strong><small>Cargo, setor e unidade</small></span></a>
-            <a href="#employee-complementary"><ClipboardList aria-hidden="true" /><span><strong>Complementares</strong><small>Situação, e-mail e observações</small></span></a>
+            <a href="#employee-complementary"><ClipboardList aria-hidden="true" /><span><strong>Complementares</strong><small>Documentos e situação funcional</small></span></a>
           </nav>
           <div className="employee-compact-grid">
             <h3 id="employee-personal" className="employee-section-heading">
@@ -1175,23 +1180,36 @@ function EmployeeDialog({
               autoComplete="tel"
               defaultValue={employee?.telefone ?? ""}
             />
-            <h3 id="employee-professional" className="employee-section-heading"><BriefcaseBusiness aria-hidden="true" /> Vínculo profissional</h3>
             <ValidatedField
-              id="employeeRole"
-              leadingIcon={<BriefcaseBusiness aria-hidden="true" />}
-              name="cargo"
-              label="Cargo / Profissão"
-              placeholder="Digite o cargo ou profissão"
-              defaultValue={employee?.cargo ?? ""}
+              name="endereco"
+              label="Endereço"
+              fieldClassName="employee-notes-field"
+              autoComplete="street-address"
+              defaultValue={employee?.endereco}
+            />
+            <ValidatedField name="estado_civil" label="Estado civil" defaultValue={employee?.estado_civil} />
+            <ValidatedField name="tipo_sanguineo" label="Tipo sanguíneo" defaultValue={employee?.tipo_sanguineo} />
+            <ValidatedField name="sexo" label="Sexo" defaultValue={employee?.sexo} />
+            <ValidatedField name="naturalidade" label="Naturalidade" defaultValue={employee?.naturalidade} />
+            <ValidatedField name="nacionalidade" label="Nacionalidade" defaultValue={employee?.nacionalidade} />
+            <ValidatedField name="nome_pai" label="Nome do pai" defaultValue={employee?.nome_pai} />
+            <ValidatedField name="nome_mae" label="Nome da mãe" defaultValue={employee?.nome_mae} />
+            <h3 id="employee-professional" className="employee-section-heading"><BriefcaseBusiness aria-hidden="true" /> Vínculo profissional</h3>
+            <EmployeeRoleFields
+              initialCargo={employee?.cargo ?? ""}
+              initialDas={employee?.das ?? ""}
             />
             <ValidatedField
               id="employeeSector"
               leadingIcon={<LayoutGrid aria-hidden="true" />}
               name="setor"
-              label="Setor"
-              placeholder="Informe o setor"
+              label="Setor / Departamento"
+              placeholder="Informe o setor ou departamento"
               defaultValue={employee?.setor ?? ""}
             />
+            <ValidatedField name="matricula" label="Matrícula" defaultValue={employee?.matricula} />
+            <ValidatedField name="funcao" label="Função" defaultValue={employee?.funcao} />
+            <ValidatedField name="registro_conselho" label="Registro do conselho" defaultValue={employee?.registro_conselho} />
             <label>
               Unidade vinculada
               <span className="employee-select-control">
@@ -1236,6 +1254,10 @@ function EmployeeDialog({
               defaultValue={formatDateForInput(employee?.admissao)}
             />
             <h3 id="employee-complementary" className="employee-section-heading"><ClipboardList aria-hidden="true" /> Complementares</h3>
+            <ValidatedField name="pis" label="PIS" inputMode="numeric" defaultValue={employee?.pis} />
+            <ValidatedField name="titulo_eleitor" label="Título de eleitor" inputMode="numeric" defaultValue={employee?.titulo_eleitor} />
+            <ValidatedField name="zona_eleitoral" label="Zona eleitoral" inputMode="numeric" defaultValue={employee?.zona_eleitoral} />
+            <ValidatedField name="secao_eleitoral" label="Seção eleitoral" inputMode="numeric" defaultValue={employee?.secao_eleitoral} />
             <label>
               Situação funcional
               <select

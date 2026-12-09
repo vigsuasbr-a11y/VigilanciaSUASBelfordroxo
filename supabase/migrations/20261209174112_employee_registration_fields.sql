@@ -1,0 +1,17 @@
+alter table public.funcionarios
+  add column if not exists endereco text,
+  add column if not exists pis text,
+  add column if not exists das text,
+  add column if not exists matricula text,
+  add column if not exists funcao text,
+  add column if not exists titulo_eleitor text,
+  add column if not exists zona_eleitoral text,
+  add column if not exists secao_eleitoral text,
+  add column if not exists registro_conselho text,
+  add column if not exists estado_civil text,
+  add column if not exists tipo_sanguineo text,
+  add column if not exists sexo text,
+  add column if not exists naturalidade text,
+  add column if not exists nacionalidade text,
+  add column if not exists nome_pai text,
+  add column if not exists nome_mae text;
