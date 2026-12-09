@@ -12,9 +12,11 @@ const simbolosPorCargo = new Map(
 export function EmployeeRoleFields({
   initialCargo,
   initialDas,
+  showDas,
 }: {
   initialCargo: string;
   initialDas: string;
+  showDas: boolean;
 }) {
   const listId = useId();
   const [cargo, setCargo] = useState(initialCargo);
@@ -49,16 +51,18 @@ export function EmployeeRoleFields({
           <option key={name} value={name} label={symbol} />
         ))}
       </datalist>
-      <label>
-        Símbolo / Nº DAS
-        <input
-          id="employeeDas"
-          name="das"
-          placeholder="Ex.: DAS-2"
-          value={das}
-          onChange={(event) => setDas(event.target.value)}
-        />
-      </label>
+      {showDas ? (
+        <label>
+          Símbolo / Nº DAS
+          <input
+            id="employeeDas"
+            name="das"
+            placeholder="Ex.: DAS-2"
+            value={das}
+            onChange={(event) => setDas(event.target.value)}
+          />
+        </label>
+      ) : null}
     </>
   );
 }

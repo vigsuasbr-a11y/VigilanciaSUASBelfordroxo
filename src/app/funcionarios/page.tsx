@@ -5,6 +5,7 @@ import {
   type ViewName,
 } from "@/components/funcionarios/funcionarios-workspace";
 import { getCurrentUser } from "@/lib/auth/session";
+import { canManageFuncionarios } from "@/lib/permissions/roles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   getFuncionariosWorkspaceData,
@@ -66,7 +67,12 @@ export default async function FuncionariosPage({
   const activeView = validViews.includes(requestedView as ViewName)
     ? (requestedView as ViewName)
     : "dashboard";
-  const data = await getFuncionariosWorkspaceData(supabase, filters);
+  const [data, employeeFieldCheck] = await Promise.all([
+    getFuncionariosWorkspaceData(supabase, filters),
+    modal === "employee" && canManageFuncionarios(profile.role)
+      ? supabase.from("funcionarios").select("das", { head: true }).limit(1)
+      : null,
+  ]);
   const publications =
     profile.role === "administrador" ? await getManagedPublications() : [];
   const selectedEmployee = employeeId
@@ -104,6 +110,7 @@ export default async function FuncionariosPage({
           selectedPublication,
         ),
         employee: selectedEmployee,
+        hasAdditionalEmployeeFields: Boolean(employeeFieldCheck && !employeeFieldCheck.error),
         unit: selectedUnit,
         user: selectedProfile,
         publication: selectedPublication,

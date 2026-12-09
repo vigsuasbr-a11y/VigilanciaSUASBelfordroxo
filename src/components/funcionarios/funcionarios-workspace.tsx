@@ -132,6 +132,7 @@ type DialogState = {
     | "publication"
     | "archivePublication";
   employee?: FuncionarioListItem | null;
+  hasAdditionalEmployeeFields?: boolean;
   unit?: UnidadeRow | null;
   user?: ProfileListItem | null;
   publication?: ManagedPublication | null;
@@ -424,6 +425,7 @@ export function FuncionariosWorkspace({
         <EmployeeDialog
           key={dialog.employee?.id ?? "new"}
           employee={dialog.employee ?? null}
+          showAdditionalFields={dialog.hasAdditionalEmployeeFields ?? false}
           units={data.units}
         />
       ) : null}
@@ -1064,9 +1066,11 @@ function employeeAvatarTone(name: string) {
 
 function EmployeeDialog({
   employee,
+  showAdditionalFields,
   units,
 }: {
   employee: FuncionarioListItem | null;
+  showAdditionalFields: boolean;
   units: UnidadeRow[];
 }) {
   const selectedEducation =
@@ -1089,6 +1093,9 @@ function EmployeeDialog({
                 {employee ? "Editar funcionário" : "Novo funcionário"}
               </h2>
               <p>Preencha as informações para manter o cadastro atualizado.</p>
+              {!showAdditionalFields ? (
+                <p>Os campos adicionais ficam disponíveis após a atualização do banco.</p>
+              ) : null}
             </div>
           </div>
           <Link
@@ -1180,24 +1187,29 @@ function EmployeeDialog({
               autoComplete="tel"
               defaultValue={employee?.telefone ?? ""}
             />
-            <ValidatedField
-              name="endereco"
-              label="Endereço"
-              fieldClassName="employee-notes-field"
-              autoComplete="street-address"
-              defaultValue={employee?.endereco}
-            />
-            <ValidatedField name="estado_civil" label="Estado civil" defaultValue={employee?.estado_civil} />
-            <ValidatedField name="tipo_sanguineo" label="Tipo sanguíneo" defaultValue={employee?.tipo_sanguineo} />
-            <ValidatedField name="sexo" label="Sexo" defaultValue={employee?.sexo} />
-            <ValidatedField name="naturalidade" label="Naturalidade" defaultValue={employee?.naturalidade} />
-            <ValidatedField name="nacionalidade" label="Nacionalidade" defaultValue={employee?.nacionalidade} />
-            <ValidatedField name="nome_pai" label="Nome do pai" defaultValue={employee?.nome_pai} />
-            <ValidatedField name="nome_mae" label="Nome da mãe" defaultValue={employee?.nome_mae} />
+            {showAdditionalFields ? (
+              <>
+                <ValidatedField
+                  name="endereco"
+                  label="Endereço"
+                  fieldClassName="employee-notes-field"
+                  autoComplete="street-address"
+                  defaultValue={employee?.endereco}
+                />
+                <ValidatedField name="estado_civil" label="Estado civil" defaultValue={employee?.estado_civil} />
+                <ValidatedField name="tipo_sanguineo" label="Tipo sanguíneo" defaultValue={employee?.tipo_sanguineo} />
+                <ValidatedField name="sexo" label="Sexo" defaultValue={employee?.sexo} />
+                <ValidatedField name="naturalidade" label="Naturalidade" defaultValue={employee?.naturalidade} />
+                <ValidatedField name="nacionalidade" label="Nacionalidade" defaultValue={employee?.nacionalidade} />
+                <ValidatedField name="nome_pai" label="Nome do pai" defaultValue={employee?.nome_pai} />
+                <ValidatedField name="nome_mae" label="Nome da mãe" defaultValue={employee?.nome_mae} />
+              </>
+            ) : null}
             <h3 id="employee-professional" className="employee-section-heading"><BriefcaseBusiness aria-hidden="true" /> Vínculo profissional</h3>
             <EmployeeRoleFields
               initialCargo={employee?.cargo ?? ""}
               initialDas={employee?.das ?? ""}
+              showDas={showAdditionalFields}
             />
             <ValidatedField
               id="employeeSector"
@@ -1207,9 +1219,13 @@ function EmployeeDialog({
               placeholder="Informe o setor ou departamento"
               defaultValue={employee?.setor ?? ""}
             />
-            <ValidatedField name="matricula" label="Matrícula" defaultValue={employee?.matricula} />
-            <ValidatedField name="funcao" label="Função" defaultValue={employee?.funcao} />
-            <ValidatedField name="registro_conselho" label="Registro do conselho" defaultValue={employee?.registro_conselho} />
+            {showAdditionalFields ? (
+              <>
+                <ValidatedField name="matricula" label="Matrícula" defaultValue={employee?.matricula} />
+                <ValidatedField name="funcao" label="Função" defaultValue={employee?.funcao} />
+                <ValidatedField name="registro_conselho" label="Registro do conselho" defaultValue={employee?.registro_conselho} />
+              </>
+            ) : null}
             <label>
               Unidade vinculada
               <span className="employee-select-control">
@@ -1254,10 +1270,14 @@ function EmployeeDialog({
               defaultValue={formatDateForInput(employee?.admissao)}
             />
             <h3 id="employee-complementary" className="employee-section-heading"><ClipboardList aria-hidden="true" /> Complementares</h3>
-            <ValidatedField name="pis" label="PIS" inputMode="numeric" defaultValue={employee?.pis} />
-            <ValidatedField name="titulo_eleitor" label="Título de eleitor" inputMode="numeric" defaultValue={employee?.titulo_eleitor} />
-            <ValidatedField name="zona_eleitoral" label="Zona eleitoral" inputMode="numeric" defaultValue={employee?.zona_eleitoral} />
-            <ValidatedField name="secao_eleitoral" label="Seção eleitoral" inputMode="numeric" defaultValue={employee?.secao_eleitoral} />
+            {showAdditionalFields ? (
+              <>
+                <ValidatedField name="pis" label="PIS" inputMode="numeric" defaultValue={employee?.pis} />
+                <ValidatedField name="titulo_eleitor" label="Título de eleitor" inputMode="numeric" defaultValue={employee?.titulo_eleitor} />
+                <ValidatedField name="zona_eleitoral" label="Zona eleitoral" inputMode="numeric" defaultValue={employee?.zona_eleitoral} />
+                <ValidatedField name="secao_eleitoral" label="Seção eleitoral" inputMode="numeric" defaultValue={employee?.secao_eleitoral} />
+              </>
+            ) : null}
             <label>
               Situação funcional
               <select
