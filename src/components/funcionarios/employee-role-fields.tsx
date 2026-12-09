@@ -8,6 +8,7 @@ import { cargosSemasc } from "@/lib/funcionarios/cargos-semasc";
 const simbolosPorCargo = new Map(
   cargosSemasc.map(([cargo, simbolo]) => [cargo, simbolo]),
 );
+const simbolosSemasc = [...new Set<string>(simbolosPorCargo.values())].sort();
 
 export function EmployeeRoleFields({
   initialCargo,
@@ -54,13 +55,20 @@ export function EmployeeRoleFields({
       {showDas ? (
         <label>
           Símbolo / Nº DAS
-          <input
+          <select
             id="employeeDas"
             name="das"
-            placeholder="Ex.: DAS-2"
             value={das}
             onChange={(event) => setDas(event.target.value)}
-          />
+          >
+            <option value="">Selecione o símbolo</option>
+            {initialDas && !simbolosSemasc.includes(initialDas) ? (
+              <option value={initialDas}>{initialDas}</option>
+            ) : null}
+            {simbolosSemasc.map((symbol) => (
+              <option key={symbol} value={symbol}>{symbol}</option>
+            ))}
+          </select>
         </label>
       ) : null}
     </>

@@ -1064,6 +1064,20 @@ function employeeAvatarTone(name: string) {
   return hash % 5;
 }
 
+const maritalStatusOptions = [
+  "Solteiro(a)",
+  "Casado(a)",
+  "União estável",
+  "Separado(a)",
+  "Divorciado(a)",
+  "Viúvo(a)",
+];
+const bloodTypeOptions = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+const sexOptions = ["Feminino", "Masculino", "Intersexo", "Não informado"];
+const weeklyWorkloadOptions = [12, 16, 20, 24, 25, 30, 32, 36, 40, 44].map(
+  (hours) => `${hours}h semanais`,
+);
+
 function EmployeeDialog({
   employee,
   showAdditionalFields,
@@ -1196,9 +1210,24 @@ function EmployeeDialog({
                   autoComplete="street-address"
                   defaultValue={employee?.endereco}
                 />
-                <ValidatedField name="estado_civil" label="Estado civil" defaultValue={employee?.estado_civil} />
-                <ValidatedField name="tipo_sanguineo" label="Tipo sanguíneo" defaultValue={employee?.tipo_sanguineo} />
-                <ValidatedField name="sexo" label="Sexo" defaultValue={employee?.sexo} />
+                <EmployeeOptionField
+                  name="estado_civil"
+                  label="Estado civil"
+                  options={maritalStatusOptions}
+                  value={employee?.estado_civil}
+                />
+                <EmployeeOptionField
+                  name="tipo_sanguineo"
+                  label="Tipo sanguíneo"
+                  options={bloodTypeOptions}
+                  value={employee?.tipo_sanguineo}
+                />
+                <EmployeeOptionField
+                  name="sexo"
+                  label="Sexo"
+                  options={sexOptions}
+                  value={employee?.sexo}
+                />
                 <ValidatedField name="naturalidade" label="Naturalidade" defaultValue={employee?.naturalidade} />
                 <ValidatedField name="nacionalidade" label="Nacionalidade" defaultValue={employee?.nacionalidade} />
                 <ValidatedField name="nome_pai" label="Nome do pai" defaultValue={employee?.nome_pai} />
@@ -1252,13 +1281,11 @@ function EmployeeDialog({
               placeholder="Efetivo, contrato, comissionado..."
               defaultValue={employee?.vinculo ?? ""}
             />
-            <ValidatedField
-              id="employeeWorkload"
-              leadingIcon={<Clock3 aria-hidden="true" />}
+            <EmployeeOptionField
               name="carga_horaria"
               label="Carga horária"
-              placeholder="40h semanais"
-              defaultValue={employee?.carga_horaria ?? ""}
+              options={weeklyWorkloadOptions}
+              value={employee?.carga_horaria}
             />
             <ValidatedField
               id="employeeAdmission"
@@ -1340,6 +1367,33 @@ function EmployeeDialog({
         </div>
       </form>
     </dialog>
+  );
+}
+
+function EmployeeOptionField({
+  name,
+  label,
+  options,
+  value,
+}: {
+  name: string;
+  label: string;
+  options: readonly string[];
+  value?: string | null;
+}) {
+  return (
+    <label>
+      {label}
+      <select name={name} defaultValue={value ?? ""}>
+        <option value="">Selecione</option>
+        {value && !options.includes(value) ? (
+          <option value={value}>{value}</option>
+        ) : null}
+        {options.map((option) => (
+          <option key={option} value={option}>{option}</option>
+        ))}
+      </select>
+    </label>
   );
 }
 
