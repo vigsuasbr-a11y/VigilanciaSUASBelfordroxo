@@ -16,6 +16,7 @@ import {
   looksLikeImportedDateText,
   maskEmail,
   normalizeWhitespace,
+  onlyDigits,
   sanitizeCpfForDatabase,
   sanitizeEmailForDatabase,
   sanitizePhoneForDatabase,
@@ -23,6 +24,8 @@ import {
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeEscolaridadeOption } from "@/lib/funcionarios/escolaridades";
+import { isInadh } from "@/lib/funcionarios/lotacao";
+import { isLeaveType } from "@/lib/funcionarios/frequencia";
 import { canManageFuncionarios } from "@/lib/permissions/roles";
 import type { Database, Json, UserRole } from "@/types/database.types";
 
@@ -328,6 +331,35 @@ export async function updateUserPasswordAction(formData: FormData) {
 
   revalidatePath("/funcionarios");
   redirectUsersNotice("senha-atualizada");
+}
+
+export async function saveEmployeeLeaveAction(formData: FormData) {
+  const { profile } = await requireActiveProfile();
+  const supabase = await requireSupabase();
+  const id = readString(formData, "funcionario_id");
+  if (!canManageFuncionarios(profile.role)) redirect("/funcionarios?view=employees&notice=acesso-restrito");
+  if (!/^[a-f0-9-]{36}$/i.test(id)) redirect("/funcionarios?view=employees&notice=funcionario-nao-encontrado");
+  const url = `/funcionarios?view=employees&modal=attendance&id=${id}`;
+  const tipo = readString(formData, "tipo");
+  const inicio = dateToDatabase(readString(formData, "inicio"));
+  const fim = dateToDatabase(readString(formData, "fim"));
+  const aquisitivoInicioRaw = tipo === "ferias" ? readString(formData, "aquisitivo_inicio") : "";
+  const aquisitivoFimRaw = tipo === "ferias" ? readString(formData, "aquisitivo_fim") : "";
+  const aquisitivoInicio = dateToDatabase(aquisitivoInicioRaw);
+  const aquisitivoFim = dateToDatabase(aquisitivoFimRaw);
+  if (!isLeaveType(tipo) || !inicio || !fim || fim < inicio ||
+    ((aquisitivoInicioRaw || aquisitivoFimRaw) && (!aquisitivoInicio || !aquisitivoFim || aquisitivoFim < aquisitivoInicio))) {
+    redirect(`${url}&notice=periodo-invalido`);
+  }
+  const { data: employee } = await supabase.from("funcionarios").select("id").eq("id", id).is("deleted_at", null).maybeSingle();
+  if (!employee) redirect("/funcionarios?view=employees&notice=funcionario-nao-encontrado");
+  const { error } = await supabase.from("funcionario_ausencias").insert({
+    funcionario_id: id, tipo, inicio, fim,
+    aquisitivo_inicio: aquisitivoInicio, aquisitivo_fim: aquisitivoFim,
+  });
+  if (error) redirect(`${url}&notice=${error.code === "23505" ? "periodo-ja-cadastrado" : "erro-salvar-periodo"}`);
+  revalidatePath("/funcionarios");
+  redirect(`${url}&notice=periodo-salvo`);
 }
 
 export async function saveFuncionarioAction(formData: FormData) {
@@ -846,8 +878,22 @@ function funcionarioPayload(formData: FormData, userId: string): FuncionarioPayl
   const rawCpf = readNullableString(formData, "cpf");
   const cpf = rawCpf ? sanitizeCpfForDatabase(rawCpf) : null;
   const status = readNullableString(formData, "status") ?? "Ativo";
+  const vinculo = readNullableText(formData, "vinculo");
+  const hasExtendedFields = formData.has("cep");
+  const hasInadhPeriod = hasExtendedFields && isInadh(vinculo);
+  const inicio = hasInadhPeriod ? readEmployeeDate(formData, "inadh_inicio") : null;
+  const fim = hasInadhPeriod ? readEmployeeDate(formData, "inadh_fim") : null;
+  const cep = onlyDigits(readNullableString(formData, "cep"));
+  const origem = formData.get("confirmar_cessao_origem") === "sim";
+  const destino = formData.get("confirmar_cessao_destino") === "sim";
+  const secretariaOrigem = origem ? readNullableText(formData, "cedido_origem") : null;
+  const secretariaDestino = destino ? readNullableText(formData, "cedido_destino") : null;
 
   if (rawCpf && !cpf) {
+    redirect("/funcionarios?view=employees&notice=dados-funcionario-invalidos");
+  }
+  if ((inicio && fim && inicio > fim) || (cep && cep.length !== 8) ||
+    (origem && !secretariaOrigem) || (destino && !secretariaDestino)) {
     redirect("/funcionarios?view=employees&notice=dados-funcionario-invalidos");
   }
 
@@ -857,6 +903,19 @@ function funcionarioPayload(formData: FormData, userId: string): FuncionarioPayl
     cpf_normalized: cpf,
     nascimento: readEmployeeDate(formData, "nascimento", { noFuture: true }),
     cargo: readNullableText(formData, "cargo"),
+    ...(hasExtendedFields && {
+      cep: cep || null,
+      bairro: readNullableText(formData, "bairro"),
+      estado: readNullableText(formData, "estado"),
+      cidade: readNullableText(formData, "cidade"),
+      numero: readNullableText(formData, "numero"),
+      complemento: readNullableText(formData, "complemento"),
+      setor_categoria: readNullableText(formData, "setor_categoria"),
+      documento_funcional: readNullableText(formData, "documento_funcional"),
+      cedido_origem: secretariaOrigem,
+      cedido_destino: secretariaDestino,
+    }),
+    ...(hasInadhPeriod && { inadh_inicio: inicio, inadh_fim: fim }),
     ...(formData.has("das") && {
       endereco: readNullableText(formData, "endereco"),
       pis: readNullableText(formData, "pis"),
@@ -878,15 +937,14 @@ function funcionarioPayload(formData: FormData, userId: string): FuncionarioPayl
     setor: readNullableText(formData, "setor"),
     escolaridade: normalizeEscolaridadeOption(readNullableText(formData, "escolaridade")),
     unidade_id: readNullableString(formData, "unidade_id"),
-    vinculo: readNullableText(formData, "vinculo"),
+    vinculo,
     carga_horaria: readNullableText(formData, "carga_horaria"),
     telefone: readEmployeePhone(formData, "telefone"),
     email: readEmployeeEmail(formData, "email"),
     admissao: readEmployeeDate(formData, "admissao"),
-    data_exoneracao:
-      status === "Exonerado"
-        ? readEmployeeDate(formData, "data_exoneracao")
-        : null,
+    ...(status === "Exonerado"
+      ? formData.has("data_exoneracao") && { data_exoneracao: readEmployeeDate(formData, "data_exoneracao") }
+      : { data_exoneracao: null }),
     status,
     observacoes: cleanObservationText(readNullableText(formData, "observacoes")),
     updated_by: userId,

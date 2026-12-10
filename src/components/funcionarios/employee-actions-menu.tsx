@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Archive, Clock3, MoreVertical, Pencil } from "lucide-react";
+import { Archive, Clock3, FileText, MoreVertical, Pencil } from "lucide-react";
 import { DocumentLink as Link } from "@/components/funcionarios/document-link";
 
 type EmployeeActionsMenuProps = {
   employeeId: string;
   employeeName: string;
+  canManage: boolean;
 };
 
 type MenuPosition = {
@@ -16,12 +17,13 @@ type MenuPosition = {
 };
 
 const MENU_WIDTH = 190;
-const MENU_HEIGHT = 147;
+const MENU_HEIGHT = 189;
 const VIEWPORT_GAP = 12;
 
 export function EmployeeActionsMenu({
   employeeId,
   employeeName,
+  canManage,
 }: EmployeeActionsMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState<MenuPosition>({ top: 0, left: 0 });
@@ -110,6 +112,12 @@ export function EmployeeActionsMenu({
         <Clock3 size={16} aria-hidden="true" />
         Ver histórico
       </Link>
+      {canManage ? (
+        <Link role="menuitem" href={`/funcionarios?view=employees&modal=attendance&id=${employeeId}`}>
+          <FileText size={16} aria-hidden="true" />
+          Folha de ponto e férias
+        </Link>
+      ) : null}
       <span className="row-menu-divider" aria-hidden="true" />
       <Link
         role="menuitem"

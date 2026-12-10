@@ -19,8 +19,6 @@ import {
   Home,
   Info,
   KeyRound,
-  LayoutGrid,
-  Link2,
   List,
   LogOut,
   Newspaper,
@@ -55,6 +53,12 @@ import {
 } from "@/app/funcionarios/actions";
 import { DocumentLink as Link } from "@/components/funcionarios/document-link";
 import { EmployeeActionsMenu } from "@/components/funcionarios/employee-actions-menu";
+import { EmployeeAddressFields } from "@/components/funcionarios/employee-address-fields";
+import { BirthdaysView } from "@/components/funcionarios/birthdays-view";
+import { EmployeeAttendanceDialog } from "@/components/funcionarios/employee-attendance-dialog";
+import {
+  EmployeeContractFields, EmployeeDepartmentFields, EmployeeSecondmentField, EmployeeStatusFields,
+} from "@/components/funcionarios/employee-assignment-fields";
 import { EmployeeRoleFields } from "@/components/funcionarios/employee-role-fields";
 import { HeaderClock } from "@/components/funcionarios/header-clock";
 import { MobileMenuControls } from "@/components/funcionarios/mobile-menu-controls";
@@ -81,6 +85,9 @@ import {
   normalizeEscolaridadeOption,
 } from "@/lib/funcionarios/escolaridades";
 import { canManageFuncionarios, roleLabels } from "@/lib/permissions/roles";
+import { setorDoFuncionario } from "@/lib/funcionarios/lotacao";
+import type { birthdayFilters } from "@/lib/funcionarios/aniversarios";
+import type { EmployeeLeave } from "@/lib/funcionarios/frequencia";
 import type { CurrentProfile } from "@/lib/auth/session";
 import type {
   ChartRow,
@@ -97,6 +104,7 @@ import type { UserRole } from "@/types/database.types";
 export type ViewName =
   | "dashboard"
   | "employees"
+  | "birthdays"
   | "units"
   | "users"
   | "reports"
@@ -108,6 +116,7 @@ type FuncionariosWorkspaceProps = {
   publications: ManagedPublication[];
   filters: FuncionarioFilters;
   activeView: ViewName;
+  birthdays: ReturnType<typeof birthdayFilters>;
   profile: NonNullable<CurrentProfile>;
   notice: string;
   noticeCode: string;
@@ -119,6 +128,7 @@ type DialogState = {
     | "none"
     | "employee"
     | "history"
+    | "attendance"
     | "deleteEmployee"
     | "unit"
     | "unitDetails"
@@ -133,15 +143,20 @@ type DialogState = {
     | "archivePublication";
   employee?: FuncionarioListItem | null;
   hasAdditionalEmployeeFields?: boolean;
+  hasExtendedEmployeeFields?: boolean;
   unit?: UnidadeRow | null;
   user?: ProfileListItem | null;
   publication?: ManagedPublication | null;
   history?: HistoricoMovimentacaoRow[];
+  leaves?: EmployeeLeave[];
+  attendanceReady?: boolean;
+  currentMonth: string;
 };
 
 const viewTitles: Record<ViewName, string> = {
   dashboard: "Dashboard",
   employees: "Funcionários",
+  birthdays: "Aniversariantes",
   units: "Unidades",
   users: "Usuários e perfis",
   reports: "Relatórios",
@@ -152,6 +167,7 @@ const viewTitles: Record<ViewName, string> = {
 const viewSubtitles: Record<ViewName, string> = {
   dashboard: "Visão geral do sistema de funcionários",
   employees: "Gestão e consulta de funcionários da SEMASC",
+  birthdays: "Consulte os próximos aniversários dos funcionários ativos.",
   units: "Cadastre, consulte e gerencie as unidades da Assistência Social.",
   users: "Gerencie os acessos, perfis e permissões dos usuários do sistema.",
   reports: "Exportação e acompanhamento de relatórios",
@@ -173,6 +189,7 @@ export function FuncionariosWorkspace({
   publications,
   filters,
   activeView,
+  birthdays,
   profile,
   notice,
   noticeCode,
@@ -183,7 +200,6 @@ export function FuncionariosWorkspace({
     (activeView === "users" || activeView === "publications") && !isAdmin
       ? "dashboard"
       : activeView;
-  const lastUpdatedLabel = formatLastUpdated(new Date());
   const dialogUnitEmployeeCount = dialog.unit
     ? countEmployeesForUnit(data.employees, dialog.unit.id)
     : 0;
@@ -220,7 +236,7 @@ export function FuncionariosWorkspace({
               icon: <UserRoundPlus size={18} aria-hidden="true" />,
             }
           : null
-      : currentView === "about"
+      : currentView === "about" || currentView === "birthdays"
         ? null
       : {
           href: "/funcionarios?view=employees&modal=employee",
@@ -262,6 +278,9 @@ export function FuncionariosWorkspace({
             </MenuLink>
             <MenuLink view="employees" activeView={currentView}>
               Funcionários
+            </MenuLink>
+            <MenuLink view="birthdays" activeView={currentView}>
+              Aniversariantes
             </MenuLink>
             <MenuLink view="units" activeView={currentView}>
               Unidades
@@ -363,15 +382,21 @@ export function FuncionariosWorkspace({
             className={`view${currentView === "dashboard" ? " active" : ""}`}
           >
             {currentView === "dashboard" ? <HeaderClock dashboardName={(profile.full_name || profile.email).split(" ")[0]} /> : null}
-            <DashboardView data={data} lastUpdatedLabel={lastUpdatedLabel} />
+            <DashboardView data={data} />
           </section>
 
           <section
             id="employeesView"
             className={`view${currentView === "employees" ? " active" : ""}`}
           >
-            <EmployeesView data={data} filters={filters} />
+            <EmployeesView data={data} filters={filters} canManage={canManageFuncionarios(profile.role)} />
           </section>
+
+          {currentView === "birthdays" ? (
+            <section id="birthdaysView" className="view active">
+              <BirthdaysView employees={data.employees} filters={birthdays} />
+            </section>
+          ) : null}
 
           <section
             id="unitsView"
@@ -426,6 +451,7 @@ export function FuncionariosWorkspace({
           key={dialog.employee?.id ?? "new"}
           employee={dialog.employee ?? null}
           showAdditionalFields={dialog.hasAdditionalEmployeeFields ?? false}
+          extended={dialog.hasExtendedEmployeeFields ?? false}
           units={data.units}
         />
       ) : null}
@@ -434,6 +460,11 @@ export function FuncionariosWorkspace({
           employee={dialog.employee}
           history={dialog.history ?? []}
         />
+      ) : null}
+      {dialog.kind === "attendance" && dialog.employee && canManageFuncionarios(profile.role) ? (
+        <EmployeeAttendanceDialog employeeId={dialog.employee.id} name={dialog.employee.nome}
+          leaves={dialog.leaves ?? []} currentMonth={dialog.currentMonth} canRecord={dialog.attendanceReady ?? false}
+          notice={notice || (dialog.attendanceReady ? "" : "Afastamentos temporariamente indisponíveis.")} />
       ) : null}
       {dialog.kind === "deleteEmployee" && dialog.employee ? (
         <DeleteEmployeeDialog employee={dialog.employee} />
@@ -504,13 +535,7 @@ export function FuncionariosWorkspace({
   );
 }
 
-function DashboardView({
-  data,
-  lastUpdatedLabel,
-}: {
-  data: FuncionariosWorkspaceData;
-  lastUpdatedLabel: string;
-}) {
+function DashboardView({ data }: { data: FuncionariosWorkspaceData }) {
   const total = data.summary.total;
   const activePercent = percentage(data.summary.ativos, total);
   const exoneratedPercent = percentage(data.summary.exonerados, total);
@@ -518,6 +543,14 @@ function DashboardView({
     (row) => normalizeText(row.label) !== "sem unidade",
   ).length;
   const quickStats = buildQuickStats(data);
+  const latest = data.employees.reduce<FuncionarioListItem | null>(
+    (recent, employee) => !recent || employee.created_at > recent.created_at ? employee : recent,
+    null,
+  );
+  const author = data.profiles.find((profile) => profile.id === latest?.created_by);
+  const latestLabel = latest
+    ? `Última adição em ${formatLastUpdated(new Date(latest.created_at))} por ${author?.full_name || author?.email || "usuário não identificado"}`
+    : "Nenhum funcionário cadastrado";
 
   return (
     <>
@@ -527,7 +560,7 @@ function DashboardView({
           label="Total de funcionários"
           value={data.summary.total}
           note="cadastrados"
-          trend={`Dados atualizados em ${lastUpdatedLabel}`}
+          trend={latestLabel}
           tone="blue"
         />
         <MetricCard
@@ -576,6 +609,11 @@ function DashboardView({
           <StatusChart rows={data.summary.porStatus} />
         </section>
       </div>
+      <div className="dashboard-grid dashboard-counts">
+        <DashboardDistribution title="Funcionários por nível de escolaridade" rows={data.summary.porEscolaridade} />
+        <DashboardDistribution title="Funcionários por cargo" rows={data.summary.porCargo} countLabel="cargos distintos" />
+        <DashboardDistribution title="Funcionários por função" rows={data.summary.porFuncao} countLabel="funções distintas" />
+      </div>
       <details className="dashboard-extra">
         <summary>Ver informações rápidas e cargos com maior volume</summary>
         <div className="dashboard-grid">
@@ -603,12 +641,30 @@ function DashboardView({
   );
 }
 
+function DashboardDistribution({ title, rows, countLabel }: {
+  title: string;
+  rows: ChartRow[];
+  countLabel?: string;
+}) {
+  return (
+    <section className="panel dashboard-panel">
+      <div className="panel-heading"><h2>{title}</h2></div>
+      {countLabel ? <p>{rows.length} {countLabel}</p> : null}
+      <div className="dashboard-distribution" role="region" aria-label={title} tabIndex={0}>
+        <BarList rows={rows} />
+      </div>
+    </section>
+  );
+}
+
 function EmployeesView({
   data,
   filters,
+  canManage,
 }: {
   data: FuncionariosWorkspaceData;
   filters: FuncionarioFilters;
+  canManage: boolean;
 }) {
   const licenseTotal = data.summary.porStatus.find((row) =>
     normalizeText(row.label).startsWith("licenca"),
@@ -757,7 +813,7 @@ function EmployeesView({
             <tbody id="employeeTable">
               {data.paginatedEmployees.length ? (
                 data.paginatedEmployees.map((employee) => (
-                  <EmployeeRow key={employee.id} employee={employee} />
+                  <EmployeeRow key={employee.id} employee={employee} canManage={canManage} />
                 ))
               ) : (
                 <tr>
@@ -1021,7 +1077,7 @@ function AboutFeature({
   );
 }
 
-function EmployeeRow({ employee }: { employee: FuncionarioListItem }) {
+function EmployeeRow({ employee, canManage }: { employee: FuncionarioListItem; canManage: boolean }) {
   return (
     <tr>
       <td className="employee-name">
@@ -1050,7 +1106,7 @@ function EmployeeRow({ employee }: { employee: FuncionarioListItem }) {
         {!employee.telefone && !employee.email ? <span className="employee-missing">—</span> : null}
       </td>
       <td className="employee-actions-cell">
-        <EmployeeActionsMenu employeeId={employee.id} employeeName={employee.nome} />
+        <EmployeeActionsMenu employeeId={employee.id} employeeName={employee.nome} canManage={canManage} />
       </td>
     </tr>
   );
@@ -1081,10 +1137,12 @@ const weeklyWorkloadOptions = [12, 16, 20, 24, 25, 30, 32, 36, 40, 44].map(
 function EmployeeDialog({
   employee,
   showAdditionalFields,
+  extended,
   units,
 }: {
   employee: FuncionarioListItem | null;
   showAdditionalFields: boolean;
+  extended: boolean;
   units: UnidadeRow[];
 }) {
   const selectedEducation =
@@ -1203,13 +1261,11 @@ function EmployeeDialog({
             />
             {showAdditionalFields ? (
               <>
-                <ValidatedField
-                  name="endereco"
-                  label="Endereço"
-                  fieldClassName="employee-notes-field"
-                  autoComplete="street-address"
-                  defaultValue={employee?.endereco}
-                />
+                <EmployeeAddressFields initial={{
+                  endereco: employee?.endereco, cep: employee?.cep, bairro: employee?.bairro,
+                  cidade: employee?.cidade, estado: employee?.estado, numero: employee?.numero,
+                  complemento: employee?.complemento,
+                }} extended={extended} />
                 <EmployeeOptionField
                   name="estado_civil"
                   label="Estado civil"
@@ -1240,14 +1296,12 @@ function EmployeeDialog({
               initialDas={employee?.das ?? ""}
               showDas={showAdditionalFields}
             />
-            <ValidatedField
-              id="employeeSector"
-              leadingIcon={<LayoutGrid aria-hidden="true" />}
-              name="setor"
-              label="Setor / Departamento"
-              placeholder="Informe o setor ou departamento"
-              defaultValue={employee?.setor ?? ""}
-            />
+            {extended ? (
+              <EmployeeDepartmentFields initialGroup={employee ? setorDoFuncionario(employee) : ""}
+                initialDepartment={employee?.setor ?? ""} />
+            ) : (
+              <ValidatedField name="setor" label="Departamento" defaultValue={employee?.setor} />
+            )}
             {showAdditionalFields ? (
               <>
                 <ValidatedField name="matricula" label="Matrícula" defaultValue={employee?.matricula} />
@@ -1256,7 +1310,7 @@ function EmployeeDialog({
               </>
             ) : null}
             <label>
-              Unidade vinculada
+              Unidade de lotação
               <span className="employee-select-control">
               <span className="validated-leading-icon"><Building2 aria-hidden="true" /></span>
               <select
@@ -1273,29 +1327,19 @@ function EmployeeDialog({
               </select>
               </span>
             </label>
-            <ValidatedField
-              id="employeeContract"
-              leadingIcon={<Link2 aria-hidden="true" />}
-              name="vinculo"
-              label="Tipo de vínculo"
-              placeholder="Efetivo, contrato, comissionado..."
-              defaultValue={employee?.vinculo ?? ""}
-            />
-            <EmployeeOptionField
-              name="carga_horaria"
-              label="Carga horária"
-              options={weeklyWorkloadOptions}
-              value={employee?.carga_horaria}
-            />
-            <ValidatedField
-              id="employeeAdmission"
-              leadingIcon={<CalendarDays aria-hidden="true" />}
-              name="admissao"
-              label="Data de admissão"
-              mask="date"
-              placeholder="dd/mm/aaaa"
-              defaultValue={formatDateForInput(employee?.admissao)}
-            />
+            <EmployeeContractFields vinculo={employee?.vinculo ?? ""} admissao={employee?.admissao}
+              inicio={employee?.inadh_inicio} fim={employee?.inadh_fim} extended={extended}>
+              <EmployeeOptionField name="carga_horaria" label="Carga horária"
+                options={weeklyWorkloadOptions} value={employee?.carga_horaria} />
+            </EmployeeContractFields>
+            {extended ? (
+              <>
+                <ValidatedField name="documento_funcional" label="Documento (Portaria/Decreto)"
+                  defaultValue={employee?.documento_funcional} />
+                <EmployeeSecondmentField direction="origem" value={employee?.cedido_origem} />
+                <EmployeeSecondmentField direction="destino" value={employee?.cedido_destino} />
+              </>
+            ) : null}
             <h3 id="employee-complementary" className="employee-section-heading"><ClipboardList aria-hidden="true" /> Complementares</h3>
             {showAdditionalFields ? (
               <>
@@ -1305,20 +1349,7 @@ function EmployeeDialog({
                 <ValidatedField name="secao_eleitoral" label="Seção eleitoral" inputMode="numeric" defaultValue={employee?.secao_eleitoral} />
               </>
             ) : null}
-            <label>
-              Situação funcional
-              <select
-                id="employeeStatus"
-                name="status"
-                defaultValue={employee?.status ?? "Ativo"}
-              >
-                <option>Ativo</option>
-                <option>Exonerado</option>
-                <option value="Licenca">Licença</option>
-                <option>Transferido</option>
-                <option>Afastado</option>
-              </select>
-            </label>
+            <EmployeeStatusFields initialStatus={employee?.status ?? "Ativo"} exoneracao={employee?.data_exoneracao} />
             <ValidatedField
               name="historico_observacao"
               label="Observação do histórico"
@@ -2527,6 +2558,7 @@ function QuickInfoGrid({ stats }: { stats: QuickInfo[] }) {
 }
 
 const menuIcons: Record<ViewName, LucideIcon> = {
+  birthdays: CalendarDays,
   dashboard: Home,
   employees: UserRound,
   units: Building2,
@@ -2758,6 +2790,7 @@ function parseDate(value: string | null) {
 
 function formatLastUpdated(date: Date) {
   return date.toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

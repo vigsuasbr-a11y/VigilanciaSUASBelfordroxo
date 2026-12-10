@@ -720,6 +720,49 @@ body:has(#appShell.workspace-reference) dialog.modal:not(.employee-reference) {
   }
 }
 
+#appShell.workspace-reference .dashboard-counts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+}
+
+#appShell.workspace-reference .dashboard-distribution {
+  max-height: 22rem;
+  overflow: auto;
+  padding: 0.2rem;
+}
+
+#appShell.workspace-reference .birthday-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.attendance-dialog .attendance-body {
+  display: grid;
+  gap: 1.25rem;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 1rem 1.25rem;
+}
+.attendance-dialog form {
+  display: grid;
+  gap: 0.7rem;
+}
+.attendance-dialog .attendance-fields,
+.attendance-dialog .attendance-actions,
+.attendance-dialog li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.55rem;
+}
+.attendance-dialog .attendance-periods {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 0;
+}
+
 #appShell.workspace-reference .dashboard-grid-upgraded {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);

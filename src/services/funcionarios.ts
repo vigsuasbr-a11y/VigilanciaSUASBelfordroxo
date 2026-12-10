@@ -48,6 +48,7 @@ export type FuncionariosWorkspaceData = {
     unidades: number;
     porUnidade: ChartRow[];
     porCargo: ChartRow[];
+    porFuncao: ChartRow[];
     porEscolaridade: ChartRow[];
     porStatus: ChartRow[];
   };
@@ -221,7 +222,8 @@ function buildSummary(employees: FuncionarioListItem[], units: UnidadeRow[]) {
       employees,
       (employee) => employee.unidade_nome || "Sem unidade",
     ),
-    porCargo: countBy(employees, (employee) => employee.cargo || "").slice(0, 8),
+    porCargo: countBy(employees, (employee) => employee.cargo || ""),
+    porFuncao: countBy(employees, (employee) => employee.funcao || ""),
     porEscolaridade: countBy(
       employees,
       (employee) =>

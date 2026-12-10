@@ -6,6 +6,7 @@ import {
 } from "@/components/funcionarios/funcionarios-workspace";
 import { getCurrentUser } from "@/lib/auth/session";
 import { canManageFuncionarios } from "@/lib/permissions/roles";
+import { birthdayFilters, todayInSaoPaulo } from "@/lib/funcionarios/aniversarios";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   getFuncionariosWorkspaceData,
@@ -30,6 +31,7 @@ type FuncionariosPageProps = {
 const validViews: ViewName[] = [
   "dashboard",
   "employees",
+  "birthdays",
   "units",
   "users",
   "reports",
@@ -67,10 +69,14 @@ export default async function FuncionariosPage({
   const activeView = validViews.includes(requestedView as ViewName)
     ? (requestedView as ViewName)
     : "dashboard";
-  const [data, employeeFieldCheck] = await Promise.all([
+  const canOpenEmployeeForm = modal === "employee" && canManageFuncionarios(profile.role);
+  const [data, employeeFieldCheck, extendedFieldCheck] = await Promise.all([
     getFuncionariosWorkspaceData(supabase, filters),
-    modal === "employee" && canManageFuncionarios(profile.role)
+    canOpenEmployeeForm
       ? supabase.from("funcionarios").select("das", { head: true }).limit(1)
+      : null,
+    canOpenEmployeeForm
+      ? supabase.from("funcionarios").select("cep,inadh_inicio,setor_categoria", { head: true }).limit(1)
       : null,
   ]);
   const publications =
@@ -91,6 +97,10 @@ export default async function FuncionariosPage({
     modal === "history" && selectedEmployee
       ? await getHistory(supabase, selectedEmployee.id)
       : [];
+  const leaveResult = modal === "attendance" && selectedEmployee && canManageFuncionarios(profile.role)
+    ? await supabase.from("funcionario_ausencias").select("*").eq("funcionario_id", selectedEmployee.id)
+      .order("inicio", { ascending: false })
+    : null;
 
   return (
     <FuncionariosWorkspace
@@ -98,6 +108,7 @@ export default async function FuncionariosPage({
       publications={publications}
       filters={filters}
       activeView={activeView}
+      birthdays={birthdayFilters(readParam(params?.setor), readParam(params?.dias))}
       profile={profile}
       notice={noticeMessage(noticeCode)}
       noticeCode={noticeCode}
@@ -111,10 +122,14 @@ export default async function FuncionariosPage({
         ),
         employee: selectedEmployee,
         hasAdditionalEmployeeFields: Boolean(employeeFieldCheck && !employeeFieldCheck.error),
+        hasExtendedEmployeeFields: Boolean(extendedFieldCheck && !extendedFieldCheck.error),
         unit: selectedUnit,
         user: selectedProfile,
         publication: selectedPublication,
         history,
+        leaves: leaveResult?.data ?? [],
+        attendanceReady: Boolean(leaveResult && !leaveResult.error),
+        currentMonth: todayInSaoPaulo().slice(0, 7),
       }}
     />
   );
@@ -147,6 +162,7 @@ function dialogKind(
 ) {
   if (modal === "employee") return "employee";
   if (modal === "history" && selectedEmployee) return "history";
+  if (modal === "attendance" && selectedEmployee) return "attendance";
   if (modal === "deleteEmployee" && selectedEmployee) return "deleteEmployee";
   if (modal === "unit") return "unit";
   if (modal === "unitDetails" && selectedUnit) return "unitDetails";
@@ -175,6 +191,10 @@ function noticeMessage(code: string) {
     "erro-criar-funcionario": "Não foi possível concluir o cadastro. Tente novamente.",
     "erro-excluir-funcionario": "Não foi possível arquivar o funcionário. Tente novamente.",
     "dados-funcionario-invalidos": "Revise CPF, datas e campos obrigatórios antes de salvar.",
+    "periodo-invalido": "Confira as datas de início e fim do período.",
+    "periodo-ja-cadastrado": "Esse período já foi registrado.",
+    "erro-salvar-periodo": "Não foi possível registrar o período.",
+    "periodo-salvo": "Período registrado com sucesso.",
     "nome-obrigatorio": "Informe o nome completo do funcionário.",
     "unidade-salva": "Unidade salva com sucesso.",
     "unidade-excluida": "Unidade excluída com sucesso.",
