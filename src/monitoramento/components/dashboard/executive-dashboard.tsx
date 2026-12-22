@@ -47,6 +47,7 @@ import {
 import { Badge } from "@/monitoramento/components/ui/badge";
 import {
   buildMonthlyEvolution,
+  buildCrasPerformance,
   buildStrategicCards,
   buildUnitComparison,
   computePublicationCoverage,
@@ -55,6 +56,7 @@ import {
   type ExecutiveIndicator,
   type ExecutivePublication,
   type ExecutiveSnapshot,
+  type CrasPerformanceRow,
   type StrategicCardModel,
   type UnitComparisonRow,
 } from "@/monitoramento/features/dashboard/executive";
@@ -164,6 +166,19 @@ export function ExecutiveDashboard({ data }: { data: ExecutiveDashboardData }) {
       filters,
     ],
   );
+  const crasPerformance = useMemo(
+    () =>
+      activeIndicator?.serviceType === "rma"
+        ? buildCrasPerformance({
+            units: data.units,
+            snapshots: data.snapshots,
+            filters,
+            indicatorId: activeIndicator.id,
+            indicatorCode: activeIndicator.code,
+          })
+        : [],
+    [activeIndicator, data.snapshots, data.units, filters],
+  );
   const filteredPublications = useMemo(
     () =>
       data.publications
@@ -195,6 +210,17 @@ export function ExecutiveDashboard({ data }: { data: ExecutiveDashboardData }) {
 
       if (next.formVersionId !== undefined || next.groupId !== undefined) {
         merged.indicatorId = "all";
+      }
+
+      if (next.formVersionId && next.formVersionId !== "all") {
+        const selectedForm = data.formVersions.find(
+          (formVersion) => formVersion.id === next.formVersionId,
+        );
+
+        if (selectedForm?.service_type === "rma") {
+          merged.serviceType = "all";
+          merged.unitId = "all";
+        }
       }
 
       return merged;
@@ -300,6 +326,12 @@ export function ExecutiveDashboard({ data }: { data: ExecutiveDashboardData }) {
           </ChartPanel>
 
           <UnitComparisonTable indicator={activeIndicator} rows={unitRows} />
+          {activeIndicator?.serviceType === "rma" ? (
+            <CrasPerformancePanel
+              filters={filters}
+              rows={crasPerformance}
+            />
+          ) : null}
         </div>
 
         <div className="space-y-5">
@@ -478,7 +510,8 @@ function DashboardFilters({
   const formVersions = data.formVersions.filter(
     (formVersion) =>
       filters.serviceType === "all" ||
-      formVersion.service_type === filters.serviceType,
+      formVersion.service_type === filters.serviceType ||
+      formVersion.service_type === "rma",
   );
   const units = data.units.filter(
     (unit) =>
@@ -620,6 +653,93 @@ function DashboardFilters({
           ))}
         </SelectField>
       </div>
+    </section>
+  );
+}
+
+function CrasPerformancePanel({
+  filters,
+  rows,
+}: {
+  filters: ExecutiveDashboardFilters;
+  rows: CrasPerformanceRow[];
+}) {
+  const period = filters.month === "all" ? "Jan-Nov/2026" : periodLabel(filters);
+  const chartRows = rows.slice(0, 8).map((row) => ({
+    name: row.unit.name,
+    total: row.total,
+  }));
+
+  return (
+    <section className={panelClass}>
+      <div className={panelHeaderClass}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-blue-950">
+              Produção de atendimentos por CRAS
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Ranking por volume informado no RMA, período {period}.
+            </p>
+          </div>
+          <Badge tone="warning">Dezembro em fechamento</Badge>
+        </div>
+      </div>
+      {rows.length === 0 ? (
+        <div className="p-4">
+          <DashboardEmptyState
+            compact
+            icon={BarChart3}
+            description="Não há atendimentos publicados para os CRAS no período selecionado."
+            title="Sem produção registrada"
+          />
+        </div>
+      ) : (
+        <div className="space-y-4 p-4">
+          <div className="h-64">
+            <ResponsiveContainer height="100%" width="100%">
+              <BarChart
+                data={chartRows}
+                layout="vertical"
+                margin={{ bottom: 4, left: 8, right: 16, top: 4 }}
+              >
+                <CartesianGrid stroke="#dbeafe" strokeDasharray="3 3" />
+                <XAxis type="number" tick={{ fontSize: 12 }} />
+                <YAxis dataKey="name" type="category" tick={{ fontSize: 11 }} width={110} />
+                <Tooltip formatter={(value) => formatNumber(Number(value))} />
+                <Bar dataKey="total" fill="#0066CC" name="Atendimentos" radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="monitoramento-table-scroll rounded-lg border border-blue-100">
+            <table className="w-full min-w-[620px] text-left text-sm">
+              <thead className="border-b border-blue-100 bg-slate-50 text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2">Posição</th>
+                  <th className="px-3 py-2">CRAS</th>
+                  <th className="px-3 py-2">Total</th>
+                  <th className="px-3 py-2">Média mensal</th>
+                  <th className="px-3 py-2">Meses com dados</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr className="border-b border-blue-50 last:border-b-0" key={row.unit.id}>
+                    <td className="px-3 py-2 font-bold text-blue-800">{row.rank}º</td>
+                    <td className="px-3 py-2 font-semibold">{row.unit.fullName}</td>
+                    <td className="px-3 py-2 font-semibold">{formatNumber(row.total)}</td>
+                    <td className="px-3 py-2">{formatNumber(Math.round(row.monthlyAverage))}</td>
+                    <td className="px-3 py-2">{row.monthsWithData}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            A comparação representa volume de atendimentos publicados; não é uma avaliação isolada da qualidade do serviço.
+          </p>
+        </div>
+      )}
     </section>
   );
 }
@@ -1600,6 +1720,10 @@ function formatMetric(
   }).format(value);
 
   return indicator.dataType === "percentage" ? `${formatted}%` : formatted;
+}
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat("pt-BR").format(value);
 }
 
 function formatPercent(value: number): string {

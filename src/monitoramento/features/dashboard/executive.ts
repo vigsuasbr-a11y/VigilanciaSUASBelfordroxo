@@ -111,6 +111,14 @@ export type UnitComparisonRow = {
   strategicTotal: number;
 };
 
+export type CrasPerformanceRow = {
+  unit: ExecutiveUnit;
+  total: number;
+  monthlyAverage: number;
+  monthsWithData: number;
+  rank: number;
+};
+
 export type PublicationCoverage = {
   totalUnits: number;
   publishedUnits: number;
@@ -293,6 +301,50 @@ export function buildUnitComparison(input: {
       };
     })
     .sort((a, b) => a.unit.displayOrder - b.unit.displayOrder);
+}
+
+export function buildCrasPerformance(input: {
+  units: ExecutiveUnit[];
+  snapshots: ExecutiveSnapshot[];
+  filters: ExecutiveDashboardFilters;
+  indicatorId: UUID;
+  indicatorCode: string;
+}): CrasPerformanceRow[] {
+  const isRmaClosingYear =
+    input.indicatorCode.startsWith("rma_") && input.filters.year === 2026;
+  const rows = input.units
+    .filter((unit) => unit.unitType === "cras")
+    .filter((unit) => input.filters.unitId === "all" || unit.id === input.filters.unitId)
+    .map((unit) => {
+      const values = filterPublishedSnapshots(input.snapshots, {
+        ...input.filters,
+        unitId: unit.id,
+        indicatorId: input.indicatorId,
+      }).filter(
+        (snapshot) =>
+          !(
+            isRmaClosingYear &&
+            input.filters.month === "all" &&
+            snapshot.referenceMonth === 12
+          ),
+      );
+      const numericValues = values
+        .map((snapshot) => snapshot.numericValue)
+        .filter((value): value is number => value !== null);
+      const total = numericValues.reduce((sum, value) => sum + value, 0);
+
+      return {
+        unit,
+        total,
+        monthlyAverage:
+          numericValues.length > 0 ? total / numericValues.length : 0,
+        monthsWithData: numericValues.length,
+        rank: 0,
+      };
+    })
+    .sort((left, right) => right.total - left.total);
+
+  return rows.map((row, index) => ({ ...row, rank: index + 1 }));
 }
 
 export function computePublicationCoverage(input: {
