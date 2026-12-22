@@ -22,7 +22,9 @@ import type {
 import { requireActiveSession } from "@/monitoramento/lib/auth/session";
 import { hasPermission } from "@/monitoramento/lib/permissions/permissions";
 import {
+  formServiceTypeMatchesUnit,
   normalizeServiceType,
+  normalizeFormServiceType,
   serviceTypeFromFormCode,
 } from "@/monitoramento/lib/service-types";
 import { createSupabaseServerClient } from "@/monitoramento/lib/supabase/server";
@@ -81,7 +83,10 @@ export async function openOrCreateCompetencyAction(
     redirect("/monitoramento/competencias/nova?erro=formulario-inativo-ou-em-revisao");
   }
 
-  if (servicePair && servicePair.unitType !== servicePair.formServiceType) {
+  if (
+    servicePair &&
+    !formServiceTypeMatchesUnit(servicePair.formServiceType, servicePair.unitType)
+  ) {
     redirect("/monitoramento/competencias/nova?erro=unidade-formulario-incompativeis");
   }
 
@@ -685,7 +690,7 @@ async function loadFormVersionOperationalState(
 
     return row
       ? {
-          serviceType: normalizeServiceType(
+          serviceType: normalizeFormServiceType(
             row.service_type,
             serviceTypeFromFormCode(row.code),
           ),

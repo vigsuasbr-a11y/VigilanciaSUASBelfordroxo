@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/monitoramento/lib/supabase/server";
+import { formServiceTypeMatchesUnit } from "@/monitoramento/lib/service-types";
 import { listFormVersions } from "@/monitoramento/services/form-versions";
 import type { Competency, FormVersion, Unit } from "@/monitoramento/types/domain";
 import type {
@@ -228,11 +229,18 @@ export async function getCompetencyLookups(): Promise<CompetencyLookups> {
   }
 
   const units = (unitsResult.data ?? []) as Unit[];
-  const activeServiceTypes = new Set(formVersions.map((formVersion) => formVersion.service_type));
-
   return {
-    units: units.filter((unit) => activeServiceTypes.has(unit.unit_type)),
-    unavailableUnits: units.filter((unit) => !activeServiceTypes.has(unit.unit_type)),
+    units: units.filter((unit) =>
+      formVersions.some((formVersion) =>
+        formServiceTypeMatchesUnit(formVersion.service_type, unit.unit_type),
+      ),
+    ),
+    unavailableUnits: units.filter(
+      (unit) =>
+        !formVersions.some((formVersion) =>
+          formServiceTypeMatchesUnit(formVersion.service_type, unit.unit_type),
+        ),
+    ),
     formVersions,
     draftFormVersions,
   };

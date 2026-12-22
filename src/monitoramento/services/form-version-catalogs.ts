@@ -1,4 +1,8 @@
-import { normalizeServiceType, type ServiceType } from "@/monitoramento/lib/service-types";
+import {
+  formServiceTypeMatchesUnit,
+  normalizeFormServiceType,
+  type FormServiceType,
+} from "@/monitoramento/lib/service-types";
 import { createSupabaseServerClient } from "@/monitoramento/lib/supabase/server";
 import { listFormVersions } from "@/monitoramento/services/form-versions";
 import type { FormVersion } from "@/monitoramento/types/domain";
@@ -15,7 +19,7 @@ export type FormVersionCatalogCounts = {
 
 export type FormVersionCatalogOverview = {
   formVersion: FormVersion;
-  serviceType: ServiceType;
+  serviceType: FormServiceType;
   activeUnits: number;
   counts: FormVersionCatalogCounts;
   operationalState: "available" | "review" | "archived";
@@ -41,23 +45,22 @@ export async function getFormVersionCatalogOverviews(): Promise<FormVersionCatal
     throw new Error("Não foi possível carregar unidades para o painel de formulários.");
   }
 
-  const activeUnitsByServiceType = new Map<ServiceType, number>();
-
-  for (const unit of unitsResult.data ?? []) {
-    const serviceType = normalizeServiceType((unit as { unit_type?: string }).unit_type);
-    activeUnitsByServiceType.set(serviceType, (activeUnitsByServiceType.get(serviceType) ?? 0) + 1);
-  }
+  const activeUnits = (unitsResult.data ?? []).map((unit) => ({
+    unitType: (unit as { unit_type?: string }).unit_type,
+  }));
 
   return Promise.all(
     formVersions.map(async (formVersion) => {
-      const serviceType = normalizeServiceType(formVersion.service_type);
+      const serviceType = normalizeFormServiceType(formVersion.service_type);
       const counts = await countCatalogRows(supabase, formVersion.id);
       const canOpenCompetencies = formVersion.active && formVersion.status === "active";
 
       return {
         formVersion,
         serviceType,
-        activeUnits: activeUnitsByServiceType.get(serviceType) ?? 0,
+        activeUnits: activeUnits.filter((unit) =>
+          formServiceTypeMatchesUnit(serviceType, unit.unitType),
+        ).length,
         counts,
         operationalState: formVersion.status === "archived" ? "archived" : canOpenCompetencies ? "available" : "review",
         canOpenCompetencies,

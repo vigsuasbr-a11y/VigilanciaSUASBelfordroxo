@@ -1,4 +1,5 @@
 export const SERVICE_TYPES = ["cras", "creas", "centro_pop"] as const;
+export const FORM_SERVICE_TYPES = [...SERVICE_TYPES, "rma"] as const;
 export const EXECUTIVE_EXTRA_SERVICE_TYPES = [
   "complexo_cidadania",
   "gestao_suas",
@@ -9,6 +10,7 @@ export const EXECUTIVE_SERVICE_TYPES = [
 ] as const;
 
 export type ServiceType = (typeof SERVICE_TYPES)[number];
+export type FormServiceType = (typeof FORM_SERVICE_TYPES)[number];
 export type ExecutiveExtraServiceType =
   (typeof EXECUTIVE_EXTRA_SERVICE_TYPES)[number];
 export type ExecutiveServiceType = (typeof EXECUTIVE_SERVICE_TYPES)[number];
@@ -18,6 +20,11 @@ export const SERVICE_TYPE_LABELS: Record<ServiceType, string> = {
   cras: "PSB",
   creas: "PSE",
   centro_pop: "Centro POP",
+};
+
+export const FORM_SERVICE_TYPE_LABELS: Record<FormServiceType, string> = {
+  ...SERVICE_TYPE_LABELS,
+  rma: "Dados RMA",
 };
 
 export const EXECUTIVE_EXTRA_SERVICE_TYPE_LABELS: Record<
@@ -30,6 +37,10 @@ export const EXECUTIVE_EXTRA_SERVICE_TYPE_LABELS: Record<
 
 export function isServiceType(value: unknown): value is ServiceType {
   return SERVICE_TYPES.includes(value as ServiceType);
+}
+
+export function isFormServiceType(value: unknown): value is FormServiceType {
+  return FORM_SERVICE_TYPES.includes(value as FormServiceType);
 }
 
 export function isExecutiveExtraServiceType(
@@ -47,10 +58,26 @@ export function normalizeServiceType(
   return isServiceType(value) ? value : fallback;
 }
 
-export function serviceTypeLabel(value: string | null | undefined): string {
-  if (isServiceType(value)) {
-    return SERVICE_TYPE_LABELS[value];
+export function normalizeFormServiceType(
+  value: unknown,
+  fallback: FormServiceType = "cras",
+): FormServiceType {
+  return isFormServiceType(value) ? value : fallback;
+}
+
+export function formServiceTypeMatchesUnit(
+  formServiceType: string | null | undefined,
+  unitType: string | null | undefined,
+): boolean {
+  if (formServiceType === "rma") {
+    return unitType === "cras" || unitType === "creas";
   }
+
+  return formServiceType === unitType;
+}
+
+export function serviceTypeLabel(value: string | null | undefined): string {
+  if (isFormServiceType(value)) return FORM_SERVICE_TYPE_LABELS[value];
 
   if (isExecutiveExtraServiceType(value)) {
     return EXECUTIVE_EXTRA_SERVICE_TYPE_LABELS[value];
@@ -61,7 +88,8 @@ export function serviceTypeLabel(value: string | null | undefined): string {
 
 export function serviceTypeFromFormCode(
   code: string | null | undefined,
-): ServiceType {
+): FormServiceType {
+  if (code?.startsWith("rma-")) return "rma";
   if (code?.startsWith("creas-")) {
     return "creas";
   }

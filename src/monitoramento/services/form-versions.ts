@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { serviceTypeFromFormCode, type ServiceType } from "@/monitoramento/lib/service-types";
+import { serviceTypeFromFormCode, type FormServiceType } from "@/monitoramento/lib/service-types";
 import type { FormVersion } from "@/monitoramento/types/domain";
 
 export const RETIRED_FORM_VERSION_CODES = new Set(["cras-2026-v1"]);
@@ -12,7 +12,7 @@ const MULTISECTOR_FORM_VERSION_COLUMNS = `${BASE_FORM_VERSION_COLUMNS}, service_
 export type FormVersionQueryOptions = {
   activeOnly?: boolean;
   status?: FormVersion["status"];
-  serviceType?: ServiceType;
+  serviceType?: FormServiceType;
 };
 
 export async function listFormVersions(
