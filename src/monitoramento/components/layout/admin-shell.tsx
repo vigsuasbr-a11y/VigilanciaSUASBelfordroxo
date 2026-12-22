@@ -59,6 +59,12 @@ const navSections: ServerNavSection[] = [
         permissions: ["competencies.view"],
       },
       {
+        href: "/monitoramento/rma" as Route,
+        icon: "indicators",
+        label: "Dados RMA",
+        permissions: ["dashboard.executive.view"],
+      },
+      {
         href: "/monitoramento/formularios" as Route,
         icon: "forms",
         label: "Formulários",
