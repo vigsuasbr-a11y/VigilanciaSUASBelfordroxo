@@ -26,12 +26,19 @@ const COLORS = ["#2563eb", "#0f766e", "#f59e0b", "#db2777", "#7c3aed", "#0891b2"
 export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   const rmaForm = data.formVersions.find((form) => form.code === "rma-2026-v1");
   const rmaIndicators = data.indicators.filter((indicator) => indicator.formVersionId === rmaForm?.id);
-  const rmaUnits = data.units.filter((unit) => unit.unitType === "cras");
+  const rmaUnits = data.units.filter((unit) => unit.unitType === "cras" || unit.unitType === "creas");
   const defaultIndicator = rmaIndicators[0]?.id ?? "all";
   const [year, setYear] = useState("2026");
   const [month, setMonth] = useState("all");
   const [indicatorId, setIndicatorId] = useState(defaultIndicator);
   const [unitId, setUnitId] = useState("all");
+  const [serviceType, setServiceType] = useState<"all" | "cras" | "creas">("cras");
+  const visibleUnits = useMemo(
+    () => rmaUnits.filter((unit) => serviceType === "all" || unit.unitType === serviceType),
+    [rmaUnits, serviceType],
+  );
+  const visibleUnitIds = useMemo(() => new Set(visibleUnits.map((unit) => unit.id)), [visibleUnits]);
+  const networkLabel = serviceType === "all" ? "CRAS e CREAS" : serviceType.toUpperCase();
 
   const filtered = useMemo(() => data.snapshots.filter((snapshot) =>
     snapshot.formVersionId === rmaForm?.id
@@ -39,26 +46,27 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
     && snapshot.valueStatus === "informed"
     && snapshot.numericValue !== null
     && snapshot.referenceYear === Number(year)
+    && (serviceType === "all" || visibleUnitIds.has(snapshot.unitId))
     && (month === "all" || snapshot.referenceMonth === Number(month))
     && (indicatorId === "all" || snapshot.indicatorId === indicatorId)
     && (unitId === "all" || snapshot.unitId === unitId),
-  ), [data.snapshots, rmaForm?.id, year, month, indicatorId, unitId]);
+  ), [data.snapshots, rmaForm?.id, year, month, indicatorId, unitId, serviceType, visibleUnitIds]);
 
   const monthly = useMemo(() => MONTHS.map((label, index) => ({
     label,
     value: filtered.filter((snapshot) => snapshot.referenceMonth === index + 1).reduce((sum, snapshot) => sum + (snapshot.numericValue ?? 0), 0),
   })), [filtered]);
 
-  const unitSeries = useMemo(() => rmaUnits.map((unit, index) => ({
+  const unitSeries = useMemo(() => visibleUnits.map((unit, index) => ({
     unit,
     color: COLORS[index % COLORS.length],
     points: MONTHS.map((label, monthIndex) => ({
       label,
       value: data.snapshots
-        .filter((snapshot) => snapshot.formVersionId === rmaForm?.id && snapshot.snapshotKind === "indicator_value" && snapshot.valueStatus === "informed" && snapshot.numericValue !== null && snapshot.referenceYear === Number(year) && snapshot.referenceMonth === monthIndex + 1 && (indicatorId === "all" || snapshot.indicatorId === indicatorId) && snapshot.unitId === unit.id)
+        .filter((snapshot) => snapshot.formVersionId === rmaForm?.id && snapshot.snapshotKind === "indicator_value" && snapshot.valueStatus === "informed" && snapshot.numericValue !== null && snapshot.referenceYear === Number(year) && snapshot.referenceMonth === monthIndex + 1 && (serviceType === "all" || visibleUnitIds.has(snapshot.unitId)) && (indicatorId === "all" || snapshot.indicatorId === indicatorId) && snapshot.unitId === unit.id)
         .reduce((sum, snapshot) => sum + (snapshot.numericValue ?? 0), 0),
     })),
-  })), [data.snapshots, rmaForm?.id, rmaUnits, year, indicatorId]);
+  })), [data.snapshots, rmaForm?.id, visibleUnits, visibleUnitIds, year, indicatorId, serviceType]);
 
   const ranking = useMemo(() => unitSeries.map((series) => ({
     ...series,
@@ -73,7 +81,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   return (
     <PageContainer wide>
       <PageHeader
-        description="Evolução mensal dos atendimentos do RMA e desempenho comparativo de cada CRAS."
+        description="Evolução mensal dos atendimentos do RMA e desempenho comparativo da rede CRAS e CREAS."
         eyebrow="Vigilância socioassistencial"
         icon="indicators"
         title="Dados RMA"
@@ -83,7 +91,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-100">Análise comparativa</p>
-            <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-5xl">Atendimentos nos CRAS</h1>
+            <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-5xl">Atendimentos — {networkLabel}</h1>
             <p className="mt-2 max-w-2xl text-sm text-blue-100 sm:text-base">Acompanhe o volume mensal e compare o desempenho das unidades da rede.</p>
           </div>
           <span className="rounded-full bg-white/15 px-4 py-2 text-sm font-bold">RMA {year}</span>
@@ -92,18 +100,19 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
 
       <section className="rounded-[20px] border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
         <div className="mb-4 flex items-center gap-2 text-sm font-bold text-blue-950"><Filter className="h-4 w-4 text-blue-700" /> Filtros de análise</div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <FilterSelect label="Ano" value={year} onChange={setYear} options={[{ value: "2026", label: "2026" }]} />
           <FilterSelect label="Indicador" value={indicatorId} onChange={setIndicatorId} options={rmaIndicators.map((indicator) => ({ value: indicator.id, label: indicator.displayName }))} />
           <FilterSelect label="Competência" value={month} onChange={setMonth} options={[{ value: "all", label: "Todos os meses" }, ...MONTHS.map((label, index) => ({ value: String(index + 1), label }))]} />
-          <FilterSelect label="Unidade em destaque" value={unitId} onChange={setUnitId} options={[{ value: "all", label: "Todos os CRAS" }, ...rmaUnits.map((unit) => ({ value: unit.id, label: unit.name }))]} />
+          <FilterSelect label="Rede" value={serviceType} onChange={(value) => { setServiceType(value as "all" | "cras" | "creas"); setUnitId("all"); }} options={[{ value: "cras", label: "CRAS" }, { value: "creas", label: "CREAS" }, { value: "all", label: "CRAS e CREAS" }]} />
+          <FilterSelect label="Unidade em destaque" value={unitId} onChange={setUnitId} options={[{ value: "all", label: `Todos os ${networkLabel}` }, ...visibleUnits.map((unit) => ({ value: unit.id, label: unit.name }))]} />
         </div>
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3">
         <MetricCard icon="indicators" label="Total no período" value={formatNumber(total)} />
         <MetricCard icon="executive" label="Maior mês" value={`${peak.label} · ${formatNumber(peak.value)}`} />
-        <MetricCard icon="units" label="CRAS acompanhados" value={activeUnit ? activeUnit.name : String(rmaUnits.length)} />
+        <MetricCard icon="units" label={`${networkLabel} acompanhados`} value={activeUnit ? activeUnit.name : String(visibleUnits.length)} />
       </section>
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.75fr)]">
@@ -128,7 +137,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
         </div>
       </section>
 
-      <ChartCard icon={<ChartNoAxesCombined className="h-4 w-4" />} title="Desempenho por CRAS" subtitle="Compare a evolução mensal de todas as unidades. A unidade selecionada fica em destaque.">
+      <ChartCard icon={<ChartNoAxesCombined className="h-4 w-4" />} title={`Desempenho — ${networkLabel}`} subtitle="Compare a evolução mensal de todas as unidades. A unidade selecionada fica em destaque.">
         <div className="h-[360px]">
           <ResponsiveContainer height="100%" width="100%">
             <LineChart data={MONTHS.map((label, index) => Object.fromEntries([["label", label], ...unitSeries.map((series) => [series.unit.id, series.points[index]?.value ?? 0])]))} margin={{ bottom: 8, left: 0, right: 18, top: 12 }}>
