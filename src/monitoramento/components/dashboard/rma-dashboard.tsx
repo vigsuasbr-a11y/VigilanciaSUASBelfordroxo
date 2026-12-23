@@ -137,7 +137,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
         </div>
       </section>
 
-      <ChartCard icon={<ChartNoAxesCombined className="h-4 w-4" />} title={`Desempenho — ${networkLabel}`} subtitle="Compare a evolução mensal de todas as unidades. A unidade selecionada fica em destaque.">
+      <ChartCard contentClassName="h-[400px]" icon={<ChartNoAxesCombined className="h-4 w-4" />} title={`Desempenho — ${networkLabel}`} subtitle="Compare a evolução mensal de todas as unidades. A unidade selecionada fica em destaque.">
         <div className="h-[360px]">
           <ResponsiveContainer height="100%" width="100%">
             <LineChart data={MONTHS.map((label, index) => Object.fromEntries([["label", label], ...unitSeries.map((series) => [series.unit.id, series.points[index]?.value ?? 0])]))} margin={{ bottom: 8, left: 0, right: 18, top: 12 }}>
@@ -156,7 +156,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
 
       <section className="rounded-[18px] border border-blue-100 bg-white shadow-[var(--shadow-card)]">
         <div className="border-b border-blue-100 p-5"><div className="flex items-center gap-2 text-base font-bold text-blue-950"><Building2 className="h-4 w-4 text-blue-700" /> Ranking de desempenho</div><p className="mt-1 text-sm text-muted-foreground">Total acumulado, média mensal e meses com informação publicada.</p></div>
-        <div className="monitoramento-table-scroll"><table className="w-full min-w-[680px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-muted-foreground"><tr><th className="px-5 py-3">Posição</th><th className="px-5 py-3">CRAS</th><th className="px-5 py-3">Total</th><th className="px-5 py-3">Média mensal</th><th className="px-5 py-3">Meses com dados</th></tr></thead><tbody>{ranking.map((row, index) => <tr className={cn("border-t border-blue-50", row.unit.id === unitId && "bg-blue-50/60")} key={row.unit.id}><td className="px-5 py-3 font-black text-blue-700">{index + 1}º</td><td className="px-5 py-3 font-bold text-blue-950">{row.unit.name}</td><td className="px-5 py-3 font-bold">{formatNumber(row.total)}</td><td className="px-5 py-3">{formatNumber(Math.round(row.total / 12))}</td><td className="px-5 py-3">{row.months}/12</td></tr>)}</tbody></table></div>
+        <div className="monitoramento-table-scroll"><table className="w-full min-w-[680px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-muted-foreground"><tr><th className="px-5 py-3">Posição</th><th className="px-5 py-3">{serviceType === "creas" ? "CREAS" : serviceType === "all" ? "Unidade" : "CRAS"}</th><th className="px-5 py-3">Total</th><th className="px-5 py-3">Média mensal</th><th className="px-5 py-3">Meses com dados</th></tr></thead><tbody>{ranking.map((row, index) => <tr className={cn("border-t border-blue-50", row.unit.id === unitId && "bg-blue-50/60")} key={row.unit.id}><td className="px-5 py-3 font-black text-blue-700">{index + 1}º</td><td className="px-5 py-3 font-bold text-blue-950">{row.unit.name}</td><td className="px-5 py-3 font-bold">{formatNumber(row.total)}</td><td className="px-5 py-3">{formatNumber(Math.round(row.total / 12))}</td><td className="px-5 py-3">{row.months}/12</td></tr>)}</tbody></table></div>
       </section>
     </PageContainer>
   );
@@ -166,8 +166,8 @@ function FilterSelect({ label, value, onChange, options }: { label: string; valu
   return <label className="block text-sm font-semibold text-blue-950"><span className="mb-1.5 block text-xs uppercase tracking-wide text-muted-foreground">{label}</span><select className="h-11 w-full rounded-xl border border-blue-100 bg-white px-3 text-sm shadow-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100" onChange={(event) => onChange(event.target.value)} value={value}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
 }
 
-function ChartCard({ icon, title, subtitle, children }: { icon: React.ReactNode; title: string; subtitle: string; children: React.ReactNode }) {
-  return <section className="rounded-[18px] border border-blue-100 bg-white p-5 shadow-[var(--shadow-card)]"><div className="mb-4 flex items-start gap-3"><span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-700">{icon}</span><div><h2 className="font-bold text-blue-950">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{subtitle}</p></div></div><div className="h-[320px]">{children}</div></section>;
+function ChartCard({ icon, title, subtitle, children, contentClassName = "h-[320px]" }: { icon: React.ReactNode; title: string; subtitle: string; children: React.ReactNode; contentClassName?: string }) {
+  return <section className="rounded-[18px] border border-blue-100 bg-white p-5 shadow-[var(--shadow-card)]"><div className="mb-4 flex items-start gap-3"><span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-700">{icon}</span><div><h2 className="font-bold text-blue-950">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{subtitle}</p></div></div><div className={contentClassName}>{children}</div></section>;
 }
 
 function formatNumber(value: number) { return new Intl.NumberFormat("pt-BR").format(value); }
