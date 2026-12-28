@@ -70,6 +70,28 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <div className="absolute -right-36 bottom-10 h-64 w-[580px] rotate-[-8deg] rounded-[50%] border border-cyan-300/20 bg-[radial-gradient(ellipse_at_center,rgba(0,174,255,0.18),transparent_67%)]" />
 
           <div className="login-enter relative z-10">
+            <div className="mb-8 flex items-center gap-4 [@media(max-height:820px)]:mb-5">
+              <Image
+                src={prefeituraBrasao}
+                alt="Brasão da Prefeitura de Belford Roxo"
+                width={166}
+                height={168}
+                className="h-14 w-14 shrink-0 object-contain xl:h-16 xl:w-16"
+                sizes="64px"
+              />
+              <span className="h-14 w-px bg-white/35 xl:h-16" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-[0.04em] text-white/90">
+                  Prefeitura Municipal de
+                </p>
+                <p className="text-2xl font-extrabold leading-none tracking-[-0.03em] text-white">
+                  Belford Roxo
+                </p>
+                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.08em] text-cyan-100">
+                  SEMASC
+                </p>
+              </div>
+            </div>
             <div className="inline-flex items-center gap-3 rounded-[14px] border border-cyan-100/20 bg-white/10 px-4 py-3 text-sm font-semibold uppercase tracking-[0.02em] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_36px_rgba(0,20,41,0.18)] backdrop-blur [@media(max-height:820px)]:py-2">
               <span className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-white/10 bg-white/10 text-cyan-200 [@media(max-height:820px)]:h-9 [@media(max-height:820px)]:w-9">
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
@@ -192,11 +214,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </div>
         </section>
       </div>
+      <div className="mx-auto mt-2 h-1 w-full max-w-[1800px] overflow-hidden rounded-full bg-[linear-gradient(90deg,#f8c51c_0_22%,#1476db_22%_100%)] opacity-95" aria-hidden="true" />
       <footer className="monitoramento-login-footer mx-auto flex min-h-8 shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 pt-2 text-center text-xs font-medium text-white/70 [@media(max-height:820px)]:min-h-7 [@media(max-height:820px)]:pt-1">
         <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
         <span>
-          © {currentYear} Prefeitura Municipal de Belford Roxo • Todos os
-          direitos reservados.
+          © {currentYear} Prefeitura Municipal de Belford Roxo • SEMASC •
+          Todos os direitos reservados.
         </span>
         <span className="hidden text-white/35 sm:inline" aria-hidden="true">•</span>
         <span className="text-white/85">Criado por Alessandro Araújo</span>

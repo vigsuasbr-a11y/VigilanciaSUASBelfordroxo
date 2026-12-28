@@ -3,10 +3,12 @@
 import {
   AlertCircle,
   ArrowRight,
+  BarChart3,
   CheckCircle2,
   LockKeyhole,
   Mail,
   ShieldCheck,
+  Search,
 } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
@@ -251,6 +253,12 @@ export function LoginForm({
   return (
     <div className={cn("transition", shake ? "login-shake" : "")}>
       <div className="mt-5 text-center [@media(max-height:820px)]:mt-2">
+        <div className="mx-auto mb-5 flex h-16 w-32 items-center justify-center gap-2 rounded-[22px] bg-[radial-gradient(circle_at_35%_30%,#dff0ff,#c5e2ff_45%,#edf7ff_75%)] text-blue-700 shadow-[0_14px_30px_rgba(30,119,216,0.14)] [@media(max-height:820px)]:mb-3 [@media(max-height:820px)]:h-12 [@media(max-height:820px)]:w-24" aria-hidden="true">
+          <div className="flex h-10 w-12 items-center justify-center rounded-[10px] border-2 border-blue-700 bg-white/80 [@media(max-height:820px)]:h-8 [@media(max-height:820px)]:w-10">
+            <BarChart3 className="h-6 w-6 [@media(max-height:820px)]:h-5 [@media(max-height:820px)]:w-5" />
+          </div>
+          <Search className="-ml-3 mt-5 h-7 w-7 rounded-full bg-white text-blue-800 shadow-sm [@media(max-height:820px)]:mt-4 [@media(max-height:820px)]:h-6 [@media(max-height:820px)]:w-6" />
+        </div>
         <p className="text-sm font-semibold uppercase tracking-[0.03em] text-blue-700">
           Acesso restrito
         </p>
