@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 
 import {
+  changeManagedUserPasswordSchema,
   createManagedUserSchema,
   updateManagedUserSchema,
+  type ChangeManagedUserPasswordInput,
   type CreateManagedUserInput,
   type UpdateManagedUserInput,
 } from "@/monitoramento/features/users/schema";
@@ -200,6 +202,71 @@ export async function updateManagedUserAction(
   revalidateUsers();
 
   return { ok: true, message: "Acesso atualizado com sucesso." };
+}
+
+export async function changeManagedUserPasswordAction(
+  input: ChangeManagedUserPasswordInput,
+): Promise<UserManagementResult> {
+  const context = await requireActiveSession();
+
+  if (!hasPermission(context.permissions, "users.manage")) {
+    return {
+      ok: false,
+      message: "Sua sessão não tem permissão para alterar senhas.",
+    };
+  }
+
+  const parsed = changeManagedUserPasswordSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "A senha deve ter pelo menos 8 caracteres.",
+    };
+  }
+
+  if (parsed.data.password !== parsed.data.passwordConfirmation) {
+    return {
+      ok: false,
+      message: "A confirmação da senha não confere.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const admin = createSupabaseAdminClient();
+
+  if (!supabase || !admin) {
+    return {
+      ok: false,
+      message:
+        "Ambiente administrativo indisponível. Confira a chave segura do servidor.",
+    };
+  }
+
+  const { data: target, error: targetError } = await supabase
+    .from("profiles")
+    .select("id, display_name, full_name")
+    .eq("id", parsed.data.userId)
+    .maybeSingle();
+
+  if (targetError || !target) {
+    return { ok: false, message: "Usuário não encontrado." };
+  }
+
+  const { error } = await admin.auth.admin.updateUserById(target.id, {
+    password: parsed.data.password,
+  });
+
+  if (error) {
+    return { ok: false, message: "Não foi possível alterar a senha." };
+  }
+
+  revalidateUsers();
+
+  return {
+    ok: true,
+    message: `Senha de ${target.display_name || target.full_name} atualizada com sucesso.`,
+  };
 }
 
 async function loadValidRoles(

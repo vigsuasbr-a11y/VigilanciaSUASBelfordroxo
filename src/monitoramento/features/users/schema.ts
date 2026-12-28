@@ -22,5 +22,14 @@ export const updateManagedUserSchema = z.object({
   userId: z.string().uuid(),
 });
 
+export const changeManagedUserPasswordSchema = z.object({
+  password: z.string().min(8).max(128),
+  passwordConfirmation: z.string().min(8).max(128),
+  userId: z.string().uuid(),
+});
+
 export type CreateManagedUserInput = z.infer<typeof createManagedUserSchema>;
 export type UpdateManagedUserInput = z.infer<typeof updateManagedUserSchema>;
+export type ChangeManagedUserPasswordInput = z.infer<
+  typeof changeManagedUserPasswordSchema
+>;

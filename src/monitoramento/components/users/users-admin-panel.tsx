@@ -12,6 +12,7 @@ import { MetricCard } from "@/monitoramento/components/ui/metric-card";
 import { SectionCard } from "@/monitoramento/components/ui/section-card";
 import { StatusBadge } from "@/monitoramento/components/ui/status-badge";
 import {
+  changeManagedUserPasswordAction,
   createManagedUserAction,
   updateManagedUserAction,
 } from "@/monitoramento/features/users/actions";
@@ -163,6 +164,36 @@ export function UsersAdminPanel({
         router.refresh();
       } else {
         toast.error("Não foi possível atualizar", {
+          description: result.message,
+        });
+      }
+    });
+  }
+
+  function handlePasswordChange(
+    event: FormEvent<HTMLFormElement>,
+    profile: ProfileWithRoles,
+  ) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+
+    setPendingUserId(profile.id);
+    startUpdateTransition(async () => {
+      const result = await changeManagedUserPasswordAction({
+        password: String(formData.get("password") ?? ""),
+        passwordConfirmation: String(
+          formData.get("passwordConfirmation") ?? "",
+        ),
+        userId: profile.id,
+      });
+
+      setPendingUserId(null);
+
+      if (result.ok) {
+        toast.success("Senha atualizada", { description: result.message });
+        event.currentTarget.reset();
+      } else {
+        toast.error("Não foi possível alterar", {
           description: result.message,
         });
       }
@@ -650,6 +681,57 @@ export function UsersAdminPanel({
                                   alterada por outro administrador.
                                 </p>
                               ) : null}
+                            </form>
+                            <form
+                              className="mt-3 space-y-3 border-t border-blue-100 p-3"
+                              onSubmit={(event) =>
+                                handlePasswordChange(event, profile)
+                              }
+                            >
+                              <div>
+                                <p className="text-sm font-semibold text-blue-900">
+                                  Trocar senha
+                                </p>
+                                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                                  A senha atual não é exibida. Defina uma nova
+                                  senha com pelo menos 8 caracteres.
+                                </p>
+                              </div>
+                              <label className="block text-xs font-semibold text-slate-700">
+                                Nova senha
+                                <input
+                                  className={fieldClass}
+                                  disabled={rowPending}
+                                  minLength={8}
+                                  name="password"
+                                  required
+                                  type="password"
+                                  autoComplete="new-password"
+                                />
+                              </label>
+                              <label className="block text-xs font-semibold text-slate-700">
+                                Confirmar nova senha
+                                <input
+                                  className={fieldClass}
+                                  disabled={rowPending}
+                                  minLength={8}
+                                  name="passwordConfirmation"
+                                  required
+                                  type="password"
+                                  autoComplete="new-password"
+                                />
+                              </label>
+                              <Button
+                                className="w-full"
+                                disabled={rowPending}
+                                type="submit"
+                                variant="outline"
+                              >
+                                <AppIcon name="permissions" size="sm" />
+                                {rowPending
+                                  ? "Atualizando senha..."
+                                  : "Salvar nova senha"}
+                              </Button>
                             </form>
                           </details>
                         ) : (
