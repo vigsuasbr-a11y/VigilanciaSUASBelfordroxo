@@ -35,7 +35,11 @@ export function CadastroUnicoDashboard() {
       const payload = await response.json() as Summary & { ok: boolean; error?: string };
       if (!response.ok || !payload.ok) throw new Error(payload.error ?? "Não foi possível carregar os dados.");
       setSummary(payload);
-      setOptions({ units: payload.units, procedures: payload.procedures, benefits: payload.benefits });
+      setOptions((current) => ({
+        units: mergeRankings(current.units, payload.units),
+        procedures: mergeRankings(current.procedures, payload.procedures),
+        benefits: mergeRankings(current.benefits, payload.benefits),
+      }));
       setError(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível carregar os dados.");
@@ -115,6 +119,11 @@ function RankingPanel({ title, rows, formatLabel = (label) => label }: { title: 
 }
 
 function formatNumber(value: number) { return new Intl.NumberFormat("pt-BR").format(value); }
+
+function mergeRankings(current: Ranking[], incoming: Ranking[]) {
+  const labels = new Set(current.map((item) => item.label));
+  return [...current, ...incoming.filter((item) => !labels.has(item.label))];
+}
 
 function formatProcedureLabel(value: string) {
   const normalized = value.trim().toLocaleLowerCase("pt-BR");
