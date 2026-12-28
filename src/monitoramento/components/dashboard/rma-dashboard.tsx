@@ -14,6 +14,7 @@ import {
 } from "recharts";
 import { useMemo, useState, type ReactNode } from "react";
 import { ChartColumn, LayoutGrid, Trophy } from "lucide-react";
+import Link from "next/link";
 
 import type { ExecutiveDashboardData } from "@/monitoramento/services/executive-dashboard";
 import { PageContainer } from "@/monitoramento/components/ui/page-container";
@@ -27,7 +28,7 @@ const BAR_FADED = "#b7d3f6";
 /** Escala sequencial (claro → escuro) do mapa de calor. */
 const HEAT = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"];
 
-type Network = "all" | "cras" | "creas";
+type Network = "all" | "cras" | "creas" | "centro_pop";
 /** `null` = nenhuma informação publicada (diferente de zero). */
 type MonthValue = number | null;
 type Series = { id: string; name: string; points: MonthValue[] };
@@ -44,7 +45,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
 
   const visibleUnits = useMemo(
     () => data.units.filter((unit) =>
-      (unit.unitType === "cras" || unit.unitType === "creas")
+      (unit.unitType === "cras" || unit.unitType === "creas" || unit.unitType === "centro_pop")
       && (serviceType === "all" || unit.unitType === serviceType)),
     [data.units, serviceType],
   );
@@ -73,7 +74,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
 
   const selectedMonth = month === "all" ? null : Number(month) - 1;
   const activeUnit = series.find((row) => row.id === unitId);
-  const networkLabel = serviceType === "all" ? "CRAS e CREAS" : serviceType.toUpperCase();
+  const networkLabel = serviceType === "all" ? "CRAS, CREAS e Centro POP" : serviceType === "centro_pop" ? "Centro POP" : serviceType.toUpperCase();
   const unitNoun = serviceType === "all" ? "unidades" : networkLabel;
 
   const monthly = useMemo(() => {
@@ -116,7 +117,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
       <header className="rounded-[20px] bg-gradient-to-br from-[#082451] via-[#0d3c83] to-[#1767d5] p-5 text-white shadow-[0_18px_45px_rgba(15,58,120,0.2)] sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-200">Dados RMA · Vigilância socioassistencial</p>
-          <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">RMA {year}</span>
+          <div className="flex items-center gap-2"><Link className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold hover:bg-white/25" href="/monitoramento/rma/lancamento">Lançamento mensal</Link><span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">RMA {year}</span></div>
         </div>
         <h1 className="mt-3 text-2xl font-extrabold tracking-tight @xl:text-4xl">Atendimentos — {activeUnit?.name ?? networkLabel}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100">Acompanhe o volume mensal e compare o desempenho das unidades da rede.</p>
@@ -130,7 +131,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
               label="Rede"
               value={serviceType}
               onChange={(value) => { setServiceType(value); setUnitId("all"); }}
-              options={[{ value: "cras", label: "CRAS" }, { value: "creas", label: "CREAS" }, { value: "all", label: "Ambos" }]}
+              options={[{ value: "cras", label: "CRAS" }, { value: "creas", label: "CREAS" }, { value: "centro_pop", label: "Centro POP" }, { value: "all", label: "Todos" }]}
             />
           </div>
           <FilterSelect label="Ano" value={year} onChange={setYear} options={[{ value: "2026", label: "2026" }]} />
