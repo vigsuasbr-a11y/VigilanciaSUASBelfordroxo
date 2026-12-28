@@ -180,23 +180,30 @@ export function UsersAdminPanel({
 
     setPendingUserId(profile.id);
     startUpdateTransition(async () => {
-      const result = await changeManagedUserPasswordAction({
-        password: String(formData.get("password") ?? ""),
-        passwordConfirmation: String(
-          formData.get("passwordConfirmation") ?? "",
-        ),
-        userId: profile.id,
-      });
-
-      setPendingUserId(null);
-
-      if (result.ok) {
-        toast.success("Senha atualizada", { description: result.message });
-        form.reset();
-      } else {
-        toast.error("Não foi possível alterar", {
-          description: result.message,
+      try {
+        const result = await changeManagedUserPasswordAction({
+          password: String(formData.get("password") ?? ""),
+          passwordConfirmation: String(
+            formData.get("passwordConfirmation") ?? "",
+          ),
+          userId: profile.id,
         });
+
+        if (result.ok) {
+          toast.success("Senha atualizada", { description: result.message });
+          form.reset();
+        } else {
+          toast.error("Não foi possível alterar", {
+            description: result.message,
+          });
+        }
+      } catch {
+        toast.error("Não foi possível alterar", {
+          description:
+            "O servidor não conseguiu concluir a alteração. Tente novamente em instantes.",
+        });
+      } finally {
+        setPendingUserId(null);
       }
     });
   }
