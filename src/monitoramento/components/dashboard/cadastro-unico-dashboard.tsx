@@ -68,7 +68,7 @@ export function CadastroUnicoDashboard() {
         <Select label="Ano" value={year} onChange={setYear} options={[year, "2026"].filter((item, index, items) => items.indexOf(item) === index).map((item) => [item, item])} />
         <Select label="Competência" value={month} onChange={setMonth} options={[["all", "Todos"], ...MONTHS.map((label, index) => [String(index + 1), label] as [string, string])]} />
         <Select label="Unidade" value={unit} onChange={setUnit} options={[["all", "Todas"], ...options.units.map((item) => [item.label, item.label] as [string, string])]} />
-        <Select label="Procedimento" value={procedure} onChange={setProcedure} options={[["all", "Todos"], ...options.procedures.map((item) => [item.label, item.label] as [string, string])]} />
+        <Select label="Procedimento" value={procedure} onChange={setProcedure} options={[["all", "Todos"], ...options.procedures.map((item) => [item.label, formatProcedureLabel(item.label)] as [string, string])]} />
         <Select label="Benefício" value={benefit} onChange={setBenefit} options={[["all", "Todos"], ...options.benefits.map((item) => [item.label, item.label] as [string, string])]} />
       </section>
 
@@ -95,7 +95,7 @@ export function CadastroUnicoDashboard() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <RankingPanel title="Atendimentos por unidade" rows={summary?.units ?? []} />
-        <RankingPanel title="Procedimentos registrados" rows={summary?.procedures ?? []} />
+        <RankingPanel title="Procedimentos registrados" rows={summary?.procedures ?? []} formatLabel={formatProcedureLabel} />
       </div>
     </div>
   );
@@ -109,9 +109,23 @@ function Metric({ label, value, small = false }: { label: string; value: string;
   return <article className="rounded-2xl border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)]"><p className="text-sm text-muted-foreground">{label}</p><p className={small ? "mt-2 text-base font-bold text-blue-950" : "mt-2 text-2xl font-extrabold text-blue-950"}>{value}</p></article>;
 }
 
-function RankingPanel({ title, rows }: { title: string; rows: Ranking[] }) {
+function RankingPanel({ title, rows, formatLabel = (label) => label }: { title: string; rows: Ranking[]; formatLabel?: (label: string) => string }) {
   const max = Math.max(1, ...rows.map((row) => row.total));
-  return <section className="rounded-[18px] border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)] sm:p-5"><h2 className="font-bold text-blue-950">{title}</h2><div className="mt-4 space-y-3">{rows.slice(0, 12).map((row) => <div key={row.label}><div className="mb-1 flex justify-between gap-3 text-sm"><span className="truncate text-blue-950">{row.label}</span><strong className="text-blue-800">{formatNumber(row.total)}</strong></div><div className="h-2 rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#2a78d6]" style={{ width: `${(row.total / max) * 100}%` }} /></div></div>)}</div>{rows.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">Nenhum registro no filtro atual.</p> : null}</section>;
+  return <section className="rounded-[18px] border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)] sm:p-5"><h2 className="font-bold text-blue-950">{title}</h2><div className="mt-4 space-y-3">{rows.slice(0, 12).map((row) => <div key={row.label}><div className="mb-1 flex justify-between gap-3 text-sm"><span className="truncate text-blue-950">{formatLabel(row.label)}</span><strong className="text-blue-800">{formatNumber(row.total)}</strong></div><div className="h-2 rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#2a78d6]" style={{ width: `${(row.total / max) * 100}%` }} /></div></div>)}</div>{rows.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">Nenhum registro no filtro atual.</p> : null}</section>;
 }
 
 function formatNumber(value: number) { return new Intl.NumberFormat("pt-BR").format(value); }
+
+function formatProcedureLabel(value: string) {
+  const normalized = value.trim().toLocaleLowerCase("pt-BR");
+  const labels: Record<string, string> = {
+    atualizacao: "Atualização",
+    informação: "Informação",
+    informacao: "Informação",
+    "1° cadastro": "1º Cadastro",
+    "1º cadastro": "1º Cadastro",
+    "1o cadastro": "1º Cadastro",
+    exclusao: "Exclusão",
+  };
+  return labels[normalized] ?? value;
+}
