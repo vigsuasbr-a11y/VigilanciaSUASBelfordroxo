@@ -49,7 +49,7 @@ const navSections: ServerNavSection[] = [
       {
         href: "/monitoramento/operacional",
         icon: "operational",
-        label: "Operacional",
+        label: "Mapa Estatístico",
         permissions: ["competencies.view"],
       },
       {
@@ -63,12 +63,6 @@ const navSections: ServerNavSection[] = [
         icon: "users",
         label: "Cadastro Único",
         permissions: ["dashboard.view"],
-      },
-      {
-        href: "/monitoramento/mapa-estatistico" as Route,
-        icon: "forms",
-        label: "Mapa Estatístico",
-        permissions: ["dashboard.executive.view"],
       },
     ],
   },
