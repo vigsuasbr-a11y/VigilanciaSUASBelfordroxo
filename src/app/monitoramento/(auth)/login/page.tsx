@@ -58,9 +58,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const currentYear = new Date().getFullYear();
 
   return (
-    <main className="monitoramento-login-page flex min-h-dvh flex-col overflow-x-hidden bg-[radial-gradient(circle_at_top_left,rgba(22,123,231,0.18),transparent_35%),linear-gradient(135deg,#031426_0%,#061f3a_50%,#04182e_100%)] px-3 py-3 text-slate-950 lg:h-dvh lg:overflow-hidden lg:px-4 lg:py-4">
-      <div className="monitoramento-login-frame mx-auto grid w-full max-w-[1800px] flex-1 overflow-hidden rounded-[22px] border border-white/10 bg-white shadow-[0_28px_80px_rgba(0,20,41,0.34)] lg:min-h-0 lg:grid-cols-[minmax(430px,1.02fr)_minmax(520px,0.98fr)] xl:rounded-[28px]">
-        <section className="monitoramento-login-aside login-panel relative hidden h-full min-h-0 overflow-hidden bg-[linear-gradient(145deg,#0066CC_0%,#07417c_40%,#052a54_72%,#041d3b_100%)] p-7 text-white lg:flex lg:flex-col lg:justify-between xl:p-9 [@media(max-height:820px)]:p-6">
+    <main className="monitoramento-login-page flex min-h-dvh flex-col overflow-x-hidden bg-[radial-gradient(circle_at_12%_12%,rgba(42,139,255,0.3),transparent_28%),linear-gradient(135deg,#021326_0%,#06284b_52%,#031a33_100%)] px-3 py-3 text-slate-950 lg:h-dvh lg:overflow-hidden lg:px-4 lg:py-4">
+      <div className="monitoramento-login-frame mx-auto grid w-full max-w-[1800px] flex-1 overflow-hidden rounded-[22px] border border-white/15 bg-white shadow-[0_32px_90px_rgba(0,20,41,0.4)] lg:min-h-0 lg:grid-cols-[minmax(430px,1.02fr)_minmax(520px,0.98fr)] xl:rounded-[28px]">
+        <section className="monitoramento-login-aside login-panel relative hidden h-full min-h-0 overflow-hidden bg-[linear-gradient(145deg,#075fc0_0%,#07417c_42%,#052a54_72%,#041d3b_100%)] p-7 text-white lg:flex lg:flex-col lg:justify-between xl:p-9 [@media(max-height:820px)]:p-6">
           <div
             className="login-panel-orbit absolute inset-0 opacity-90"
             aria-hidden="true"
@@ -70,14 +70,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <div className="absolute -right-36 bottom-10 h-64 w-[580px] rotate-[-8deg] rounded-[50%] border border-cyan-300/20 bg-[radial-gradient(ellipse_at_center,rgba(0,174,255,0.18),transparent_67%)]" />
 
           <div className="login-enter relative z-10">
-            <div className="inline-flex items-center gap-3 rounded-[14px] border border-cyan-100/20 bg-blue-700/35 px-4 py-3 text-sm font-semibold uppercase tracking-[0.02em] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_36px_rgba(0,20,41,0.18)] backdrop-blur [@media(max-height:820px)]:py-2">
+            <div className="inline-flex items-center gap-3 rounded-[14px] border border-cyan-100/20 bg-white/10 px-4 py-3 text-sm font-semibold uppercase tracking-[0.02em] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_36px_rgba(0,20,41,0.18)] backdrop-blur [@media(max-height:820px)]:py-2">
               <span className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-white/10 bg-white/10 text-cyan-200 [@media(max-height:820px)]:h-9 [@media(max-height:820px)]:w-9">
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
               </span>
               Vigilância socioassistencial
             </div>
 
-            <h1 className="monitoramento-login-title mt-8 max-w-[620px] text-[clamp(2.65rem,3.9vw,4.25rem)] font-bold leading-[0.98] [@media(max-height:820px)]:mt-6 [@media(max-height:820px)]:text-[2.55rem]">
+            <h1 className="monitoramento-login-title mt-8 max-w-[620px] text-[clamp(2.45rem,3.7vw,4rem)] font-bold leading-[0.98] tracking-[-0.035em] [@media(max-height:820px)]:mt-6 [@media(max-height:820px)]:text-[2.45rem]">
               <span className="block">Sistema de</span>
               <span className="block">Monitoramento</span>
               <span className="block bg-[linear-gradient(90deg,#45a6ff,#79c9ff)] bg-clip-text text-transparent">
@@ -118,7 +118,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                   Secretaria Municipal de Assistência Social e Cidadania
                 </p>
               </div>
-              <p className="inline-flex shrink-0 items-center gap-2 border-l border-white/10 pl-5 text-sm text-white/75">
+              <p className="hidden shrink-0 items-center gap-2 border-l border-white/10 pl-5 text-sm text-white/75 xl:inline-flex">
                 <MapPin className="h-4 w-4 text-cyan-200" aria-hidden="true" />
                 Belford Roxo, RJ
               </p>
@@ -128,6 +128,13 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
         <section className="monitoramento-login-content relative flex min-h-dvh items-start justify-center overflow-y-auto bg-[radial-gradient(circle_at_top_right,rgba(64,145,255,0.08),transparent_35%),#f5f9ff] px-4 py-5 sm:px-6 lg:h-full lg:min-h-0 lg:items-center lg:overflow-y-auto lg:px-8 lg:py-6 xl:px-10 [@media(max-height:820px)]:lg:py-4">
           <div className="w-full max-w-[680px]">
+            <div className="mb-4 flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+              <span>Portal da Vigilância Socioassistencial</span>
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 normal-case tracking-normal text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Acesso protegido
+              </span>
+            </div>
             <div className="login-card-enter mb-4 rounded-[18px] border border-blue-100 bg-white/92 p-4 shadow-[0_18px_45px_rgba(20,54,99,0.12)] backdrop-blur lg:hidden">
               <div className="flex items-center gap-3">
                 <Image
@@ -185,12 +192,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </div>
         </section>
       </div>
-      <footer className="monitoramento-login-footer mx-auto flex min-h-8 shrink-0 items-center justify-center gap-2 px-2 pt-2 text-center text-xs font-medium text-white/70 [@media(max-height:820px)]:min-h-7 [@media(max-height:820px)]:pt-1">
+      <footer className="monitoramento-login-footer mx-auto flex min-h-8 shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 pt-2 text-center text-xs font-medium text-white/70 [@media(max-height:820px)]:min-h-7 [@media(max-height:820px)]:pt-1">
         <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
         <span>
           © {currentYear} Prefeitura Municipal de Belford Roxo • Todos os
           direitos reservados.
         </span>
+        <span className="hidden text-white/35 sm:inline" aria-hidden="true">•</span>
+        <span className="text-white/85">Criado por Alessandro Araújo</span>
       </footer>
       <span className="sr-only">{env.appName}</span>
     </main>
