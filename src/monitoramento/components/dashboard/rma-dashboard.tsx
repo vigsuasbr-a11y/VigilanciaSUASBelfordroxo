@@ -36,6 +36,7 @@ type Series = { id: string; name: string; points: MonthValue[] };
 function indicatorNetwork(code: string): Network {
   if (code.includes("centro_pop")) return "centro_pop";
   if (code.includes("atendimentos_cras")) return "cras";
+  if (code.includes("atendimentos_creas")) return "creas";
   if (code.includes("paefi")) return "creas";
   if (code.includes("paif")) return "cras";
   return "all";
@@ -49,14 +50,11 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   const [month, setMonth] = useState("all");
   const [indicatorId, setIndicatorId] = useState(defaultIndicator?.id ?? "all");
   const [unitId, setUnitId] = useState("all");
-  const [serviceType, setServiceType] = useState<Network>(defaultIndicator ? indicatorNetwork(defaultIndicator.code) : "cras");
   const [view, setView] = useState<"cards" | "heatmap">("cards");
 
   const selectedIndicator = rmaIndicators.find((indicator) => indicator.id === indicatorId);
-  const effectiveServiceType = serviceType === "all" ? "all" : selectedIndicator ? indicatorNetwork(selectedIndicator.code) : serviceType;
-  const indicatorOptions = rmaIndicators
-    .filter((indicator) => serviceType === "all" || indicatorNetwork(indicator.code) === serviceType)
-    .map((indicator) => ({ value: indicator.id, label: indicator.displayName }));
+  const effectiveServiceType = selectedIndicator ? indicatorNetwork(selectedIndicator.code) : "all";
+  const indicatorOptions = rmaIndicators.map((indicator) => ({ value: indicator.id, label: indicator.displayName }));
 
   const visibleUnits = useMemo(
     () => data.units.filter((unit) =>
@@ -139,31 +137,15 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
       </header>
 
       <section aria-label="Filtros de análise" className="rounded-[18px] border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)]">
-        <div className="grid grid-cols-2 gap-3 @4xl:grid-cols-[minmax(200px,auto)_90px_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="col-span-2 @4xl:col-span-1">
-            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Rede</span>
-            <Segmented
-              label="Rede"
-              value={serviceType}
-              onChange={(value) => {
-                setServiceType(value);
-                setUnitId("all");
-                const nextIndicator = rmaIndicators.find((indicator) => indicatorNetwork(indicator.code) === value);
-                if (value !== "all" && nextIndicator) setIndicatorId(nextIndicator.id);
-              }}
-              options={[{ value: "cras", label: "CRAS" }, { value: "creas", label: "CREAS" }, { value: "centro_pop", label: "Centro POP" }, { value: "all", label: "Todos" }]}
-            />
-          </div>
+        <div className="grid grid-cols-2 gap-3 @4xl:grid-cols-[90px_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <FilterSelect label="Ano" value={year} onChange={setYear} options={[{ value: "2026", label: "2026" }]} />
           <FilterSelect
             className="order-last col-span-2 @4xl:order-none @4xl:col-span-1"
             label="Indicador"
             value={indicatorId}
             onChange={(value) => {
-              const nextIndicator = rmaIndicators.find((indicator) => indicator.id === value);
               setIndicatorId(value);
               setUnitId("all");
-              if (nextIndicator) setServiceType(indicatorNetwork(nextIndicator.code));
             }}
             options={indicatorOptions}
           />
