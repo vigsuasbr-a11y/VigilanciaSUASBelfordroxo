@@ -175,7 +175,8 @@ export function UsersAdminPanel({
     profile: ProfileWithRoles,
   ) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
 
     setPendingUserId(profile.id);
     startUpdateTransition(async () => {
@@ -191,7 +192,7 @@ export function UsersAdminPanel({
 
       if (result.ok) {
         toast.success("Senha atualizada", { description: result.message });
-        event.currentTarget.reset();
+        form.reset();
       } else {
         toast.error("Não foi possível alterar", {
           description: result.message,
