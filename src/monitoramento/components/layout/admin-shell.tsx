@@ -148,12 +148,23 @@ export function AdminShell({
           context.user?.email ??
           "Usuário",
         email: context.user?.email ?? context.profile?.email ?? null,
+        avatarUrl: profileAvatarUrl(context.profile?.avatar_url, context.profile?.email),
         roles: context.roles.map((role) => role.name),
       }}
     >
       {children}
     </AdminShellClient>
   );
+}
+
+function profileAvatarUrl(avatarUrl: string | null | undefined, email: string | null | undefined) {
+  if (avatarUrl) return avatarUrl;
+
+  if (email?.trim().toLowerCase() === "diogobastos@semasc.com") {
+    return "/assets/diogo-bastos-avatar.png";
+  }
+
+  return null;
 }
 
 function environmentLabel(value: string | undefined): string | null {

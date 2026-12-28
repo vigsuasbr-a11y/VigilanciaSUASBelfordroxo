@@ -107,7 +107,7 @@ export default async function HomePage() {
               Sistema de Monitoramento
             </StatusBadge>
             <h1 className="mt-5 max-w-3xl text-3xl font-bold leading-[1.15] sm:text-4xl">
-              Bom trabalho, {profileName}.
+              {greeting()}, {profileName}.
             </h1>
             <p className="mt-4 max-w-3xl text-base leading-7 text-white/88">
               Acompanhe o preenchimento mensal, revise pendências e consulte os
@@ -262,6 +262,20 @@ export default async function HomePage() {
       />
     </PageContainer>
   );
+}
+
+function greeting(): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("pt-BR", {
+      hour: "numeric",
+      hour12: false,
+      timeZone: "America/Sao_Paulo",
+    }).format(new Date()),
+  );
+
+  if (hour < 12) return "Bom dia";
+  if (hour < 18) return "Boa tarde";
+  return "Boa noite";
 }
 
 function TerritoryBar({

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Route } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -34,6 +35,7 @@ type AdminShellClientProps = {
   sections: AdminNavSection[];
   signOutAction: () => Promise<void>;
   user: {
+    avatarUrl: string | null;
     displayName: string;
     email: string | null;
     roles: string[];
@@ -358,7 +360,7 @@ function SidebarContent({
           )}
         >
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar name={user.displayName} />
+            <Avatar name={user.displayName} src={user.avatarUrl} />
             {!collapsed ? (
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">
@@ -459,7 +461,7 @@ function UserMenu({
         onClick={() => setOpen(!open)}
         type="button"
       >
-        <Avatar name={user.displayName} />
+        <Avatar name={user.displayName} src={user.avatarUrl} />
         <span className="hidden min-w-0 sm:block">
           <span className="block max-w-44 truncate text-sm font-semibold text-blue-950">
             {user.displayName}
@@ -541,10 +543,20 @@ function MenuLink({
   );
 }
 
-function Avatar({ name }: { name: string }) {
+function Avatar({ name, src }: { name: string; src: string | null }) {
   return (
     <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,#4d9cf1,#075ba5)] text-xs font-semibold text-white shadow-[0_10px_22px_rgba(0,82,163,0.22)]">
-      {initials(name)}
+      {src ? (
+        <Image
+          alt={`Foto de ${name}`}
+          className="h-full w-full rounded-full object-cover"
+          height={36}
+          src={src}
+          width={36}
+        />
+      ) : (
+        initials(name)
+      )}
     </span>
   );
 }
