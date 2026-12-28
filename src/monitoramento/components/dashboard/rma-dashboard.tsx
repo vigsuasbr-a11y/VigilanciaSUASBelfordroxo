@@ -4,170 +4,334 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
+  Cell,
+  LabelList,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { useMemo, useState } from "react";
-import { Building2, ChartNoAxesCombined, Filter, TrendingUp } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { ChartColumn, LayoutGrid, Trophy } from "lucide-react";
 
 import type { ExecutiveDashboardData } from "@/monitoramento/services/executive-dashboard";
 import { PageContainer } from "@/monitoramento/components/ui/page-container";
-import { PageHeader } from "@/monitoramento/components/ui/page-header";
 import { MetricCard } from "@/monitoramento/components/ui/metric-card";
 import { cn } from "@/monitoramento/lib/utils/cn";
 
 const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-const COLORS = ["#2563eb", "#0f766e", "#f59e0b", "#db2777", "#7c3aed", "#0891b2", "#65a30d", "#ea580c", "#4f46e5", "#be123c", "#0284c7", "#16a34a", "#9333ea", "#ca8a04", "#475569"];
+const BAR = "#2a78d6";
+const BAR_DARK = "#0d366b";
+const BAR_FADED = "#b7d3f6";
+/** Escala sequencial (claro → escuro) do mapa de calor. */
+const HEAT = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"];
+
+type Network = "all" | "cras" | "creas";
+/** `null` = nenhuma informação publicada (diferente de zero). */
+type MonthValue = number | null;
+type Series = { id: string; name: string; points: MonthValue[] };
 
 export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   const rmaForm = data.formVersions.find((form) => form.code === "rma-2026-v1");
   const rmaIndicators = data.indicators.filter((indicator) => indicator.formVersionId === rmaForm?.id);
-  const rmaUnits = data.units.filter((unit) => unit.unitType === "cras" || unit.unitType === "creas");
-  const defaultIndicator = rmaIndicators[0]?.id ?? "all";
   const [year, setYear] = useState("2026");
   const [month, setMonth] = useState("all");
-  const [indicatorId, setIndicatorId] = useState(defaultIndicator);
+  const [indicatorId, setIndicatorId] = useState(rmaIndicators[0]?.id ?? "all");
   const [unitId, setUnitId] = useState("all");
-  const [serviceType, setServiceType] = useState<"all" | "cras" | "creas">("cras");
+  const [serviceType, setServiceType] = useState<Network>("cras");
+  const [view, setView] = useState<"cards" | "heatmap">("cards");
+
   const visibleUnits = useMemo(
-    () => rmaUnits.filter((unit) => serviceType === "all" || unit.unitType === serviceType),
-    [rmaUnits, serviceType],
+    () => data.units.filter((unit) =>
+      (unit.unitType === "cras" || unit.unitType === "creas")
+      && (serviceType === "all" || unit.unitType === serviceType)),
+    [data.units, serviceType],
   );
-  const visibleUnitIds = useMemo(() => new Set(visibleUnits.map((unit) => unit.id)), [visibleUnits]);
+
+  /** Uma única passada pelos snapshots: unidade → 12 meses. */
+  const series = useMemo<Series[]>(() => {
+    const byUnit = new Map<string, MonthValue[]>(visibleUnits.map((unit) => [unit.id, Array<MonthValue>(12).fill(null)]));
+
+    for (const snapshot of data.snapshots) {
+      const points = byUnit.get(snapshot.unitId);
+      if (
+        !points
+        || snapshot.formVersionId !== rmaForm?.id
+        || snapshot.snapshotKind !== "indicator_value"
+        || snapshot.valueStatus !== "informed"
+        || snapshot.numericValue === null
+        || snapshot.referenceYear !== Number(year)
+        || (indicatorId !== "all" && snapshot.indicatorId !== indicatorId)
+      ) continue;
+      const index = snapshot.referenceMonth - 1;
+      points[index] = (points[index] ?? 0) + snapshot.numericValue;
+    }
+
+    return visibleUnits.map((unit) => ({ id: unit.id, name: unit.name, points: byUnit.get(unit.id)! }));
+  }, [data.snapshots, visibleUnits, rmaForm?.id, year, indicatorId]);
+
+  const selectedMonth = month === "all" ? null : Number(month) - 1;
+  const activeUnit = series.find((row) => row.id === unitId);
   const networkLabel = serviceType === "all" ? "CRAS e CREAS" : serviceType.toUpperCase();
+  const unitNoun = serviceType === "all" ? "unidades" : networkLabel;
 
-  const filtered = useMemo(() => data.snapshots.filter((snapshot) =>
-    snapshot.formVersionId === rmaForm?.id
-    && snapshot.snapshotKind === "indicator_value"
-    && snapshot.valueStatus === "informed"
-    && snapshot.numericValue !== null
-    && snapshot.referenceYear === Number(year)
-    && (serviceType === "all" || visibleUnitIds.has(snapshot.unitId))
-    && (month === "all" || snapshot.referenceMonth === Number(month))
-    && (indicatorId === "all" || snapshot.indicatorId === indicatorId)
-    && (unitId === "all" || snapshot.unitId === unitId),
-  ), [data.snapshots, rmaForm?.id, year, month, indicatorId, unitId, serviceType, visibleUnitIds]);
+  const monthly = useMemo(() => {
+    const scope = activeUnit ? [activeUnit] : series;
+    return MONTHS.map((label, index) => {
+      const informed = scope.map((row) => row.points[index]).filter((value): value is number => value !== null);
+      return {
+        label,
+        value: informed.length ? informed.reduce((sum, value) => sum + value, 0) : null,
+        reporting: informed.length,
+        expected: scope.length,
+      };
+    });
+  }, [series, activeUnit]);
 
-  const monthly = useMemo(() => MONTHS.map((label, index) => ({
-    label,
-    value: filtered.filter((snapshot) => snapshot.referenceMonth === index + 1).reduce((sum, snapshot) => sum + (snapshot.numericValue ?? 0), 0),
-  })), [filtered]);
+  const period = monthly.filter((point, index) => point.value !== null && (selectedMonth === null || index === selectedMonth));
+  const total = period.reduce((sum, point) => sum + (point.value ?? 0), 0);
+  const average = period.length ? Math.round(total / period.length) : null;
+  const peak = monthly.reduce<(typeof monthly)[number] | null>(
+    (best, point) => point.value !== null && (best === null || point.value > (best.value ?? 0)) ? point : best,
+    null,
+  );
+  const periodLabel = selectedMonth === null ? year : `${MONTHS[selectedMonth]}/${year}`;
+  const emptyMonths = monthly.filter((point) => point.value === null).map((point) => point.label);
+  const reportingUnits = (activeUnit ? [activeUnit] : series).filter((row) =>
+    row.points.some((value, index) => value !== null && (selectedMonth === null || index === selectedMonth))).length;
 
-  const unitSeries = useMemo(() => visibleUnits.map((unit, index) => ({
-    unit,
-    color: COLORS[index % COLORS.length],
-    points: MONTHS.map((label, monthIndex) => ({
-      label,
-      value: data.snapshots
-        .filter((snapshot) => snapshot.formVersionId === rmaForm?.id && snapshot.snapshotKind === "indicator_value" && snapshot.valueStatus === "informed" && snapshot.numericValue !== null && snapshot.referenceYear === Number(year) && snapshot.referenceMonth === monthIndex + 1 && (serviceType === "all" || visibleUnitIds.has(snapshot.unitId)) && (indicatorId === "all" || snapshot.indicatorId === indicatorId) && snapshot.unitId === unit.id)
-        .reduce((sum, snapshot) => sum + (snapshot.numericValue ?? 0), 0),
-    })),
-  })), [data.snapshots, rmaForm?.id, visibleUnits, visibleUnitIds, year, indicatorId, serviceType]);
+  const ranking = useMemo(() => series.map((row) => {
+    const values = row.points.filter((value, index): value is number => value !== null && (selectedMonth === null || index === selectedMonth));
+    const rowTotal = values.reduce((sum, value) => sum + value, 0);
+    return { ...row, total: rowTotal, months: values.length, average: values.length ? Math.round(rowTotal / values.length) : null };
+  }).sort((a, b) => b.total - a.total), [series, selectedMonth]);
 
-  const ranking = useMemo(() => unitSeries.map((series) => ({
-    ...series,
-    total: series.points.reduce((sum, point) => sum + point.value, 0),
-    months: series.points.filter((point) => point.value > 0).length,
-  })).sort((a, b) => b.total - a.total), [unitSeries]);
-
-  const total = monthly.reduce((sum, point) => sum + point.value, 0);
-  const peak = monthly.reduce((best, point) => point.value > best.value ? point : best, monthly[0] ?? { label: "-", value: 0 });
-  const activeUnit = rmaUnits.find((unit) => unit.id === unitId);
+  const maxCell = Math.max(1, ...series.flatMap((row) => row.points.map((value) => value ?? 0)));
+  const maxRank = Math.max(1, ...ranking.map((row) => row.total));
+  const toggleUnit = (id: string) => setUnitId((current) => current === id ? "all" : id);
 
   return (
-    <PageContainer wide>
-      <PageHeader
-        description="Evolução mensal dos atendimentos do RMA e desempenho comparativo da rede CRAS e CREAS."
-        eyebrow="Vigilância socioassistencial"
-        icon="indicators"
-        title="Dados RMA"
-      />
+    <PageContainer wide className="@container space-y-4 sm:space-y-5">
+      <header className="rounded-[20px] bg-gradient-to-br from-[#082451] via-[#0d3c83] to-[#1767d5] p-5 text-white shadow-[0_18px_45px_rgba(15,58,120,0.2)] sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-200">Dados RMA · Vigilância socioassistencial</p>
+          <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">RMA {year}</span>
+        </div>
+        <h1 className="mt-3 text-2xl font-extrabold tracking-tight @xl:text-4xl">Atendimentos — {activeUnit?.name ?? networkLabel}</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100">Acompanhe o volume mensal e compare o desempenho das unidades da rede.</p>
+      </header>
 
-      <section className="rounded-[22px] border border-blue-100 bg-gradient-to-br from-[#082451] via-[#0d3c83] to-[#1767d5] p-5 text-white shadow-[0_18px_45px_rgba(15,58,120,0.2)] sm:p-7">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-100">Análise comparativa</p>
-            <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-5xl">Atendimentos — {networkLabel}</h1>
-            <p className="mt-2 max-w-2xl text-sm text-blue-100 sm:text-base">Acompanhe o volume mensal e compare o desempenho das unidades da rede.</p>
+      <section aria-label="Filtros de análise" className="rounded-[18px] border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)]">
+        <div className="grid grid-cols-2 gap-3 @4xl:grid-cols-[minmax(200px,auto)_90px_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="col-span-2 @4xl:col-span-1">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Rede</span>
+            <Segmented
+              label="Rede"
+              value={serviceType}
+              onChange={(value) => { setServiceType(value); setUnitId("all"); }}
+              options={[{ value: "cras", label: "CRAS" }, { value: "creas", label: "CREAS" }, { value: "all", label: "Ambos" }]}
+            />
           </div>
-          <span className="rounded-full bg-white/15 px-4 py-2 text-sm font-bold">RMA {year}</span>
-        </div>
-      </section>
-
-      <section className="rounded-[20px] border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
-        <div className="mb-4 flex items-center gap-2 text-sm font-bold text-blue-950"><Filter className="h-4 w-4 text-blue-700" /> Filtros de análise</div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <FilterSelect label="Ano" value={year} onChange={setYear} options={[{ value: "2026", label: "2026" }]} />
-          <FilterSelect label="Indicador" value={indicatorId} onChange={setIndicatorId} options={rmaIndicators.map((indicator) => ({ value: indicator.id, label: indicator.displayName }))} />
-          <FilterSelect label="Competência" value={month} onChange={setMonth} options={[{ value: "all", label: "Todos os meses" }, ...MONTHS.map((label, index) => ({ value: String(index + 1), label }))]} />
-          <FilterSelect label="Rede" value={serviceType} onChange={(value) => { setServiceType(value as "all" | "cras" | "creas"); setUnitId("all"); }} options={[{ value: "cras", label: "CRAS" }, { value: "creas", label: "CREAS" }, { value: "all", label: "CRAS e CREAS" }]} />
-          <FilterSelect label="Unidade em destaque" value={unitId} onChange={setUnitId} options={[{ value: "all", label: `Todos os ${networkLabel}` }, ...visibleUnits.map((unit) => ({ value: unit.id, label: unit.name }))]} />
+          <FilterSelect className="order-last col-span-2 @4xl:order-none @4xl:col-span-1" label="Indicador" value={indicatorId} onChange={setIndicatorId} options={rmaIndicators.map((indicator) => ({ value: indicator.id, label: indicator.displayName }))} />
+          <FilterSelect label="Competência" value={month} onChange={setMonth} options={[{ value: "all", label: "Todos" }, ...MONTHS.map((label, index) => ({ value: String(index + 1), label }))]} />
+          <FilterSelect className="order-last col-span-2 @4xl:order-none @4xl:col-span-1" label="Unidade em destaque" value={unitId} onChange={setUnitId} options={[{ value: "all", label: "Todas" }, ...visibleUnits.map((unit) => ({ value: unit.id, label: unit.name }))]} />
         </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <MetricCard icon="indicators" label="Total no período" value={formatNumber(total)} />
-        <MetricCard icon="executive" label="Maior mês" value={`${peak.label} · ${formatNumber(peak.value)}`} />
-        <MetricCard icon="units" label={`${networkLabel} acompanhados`} value={activeUnit ? activeUnit.name : String(visibleUnits.length)} />
+      <section aria-label="Resumo" className="grid grid-cols-2 gap-3 @5xl:grid-cols-4 [&_.icon-surface]:hidden @3xl:[&_.icon-surface]:inline-flex">
+        <MetricCard icon="indicators" label={`Total em ${periodLabel}`} value={period.length ? formatNumber(total) : "—"} />
+        <MetricCard icon="executive" label={selectedMonth === null ? "Média mensal" : "Média do mês"} value={average === null ? "—" : formatNumber(average)} description={selectedMonth === null ? `${period.length} meses com dados` : undefined} />
+        <MetricCard icon="indicators" label="Maior mês do ano" value={peak ? formatNumber(peak.value ?? 0) : "—"} description={peak ? `${peak.label}/${year}` : undefined} />
+        <MetricCard icon="units" label="Unidades com dados" value={`${reportingUnits} de ${activeUnit ? 1 : series.length}`} description={activeUnit?.name ?? networkLabel} />
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.75fr)]">
-        <ChartCard icon={<TrendingUp className="h-4 w-4" />} title="Evolução mensal" subtitle="Registros mensais do indicador selecionado.">
+      <Panel icon={<ChartColumn className="h-4 w-4" />} title="Evolução mensal" subtitle={`${activeUnit?.name ?? `Soma de todos os ${unitNoun}`}. A linha tracejada é a média mensal do ano.`}>
+        <div className="h-[260px] @xl:h-[340px] @max-2xl:[&_.recharts-label-list]:hidden" aria-hidden="true">
           <ResponsiveContainer height="100%" width="100%">
-            <BarChart data={monthly} margin={{ bottom: 4, left: 0, right: 12, top: 18 }}>
-              <CartesianGrid stroke="#dbeafe" strokeDasharray="3 3" />
-              <XAxis dataKey="label" tick={{ fill: "#29436d", fontSize: 12, fontWeight: 700 }} />
-              <YAxis tick={{ fill: "#64748b", fontSize: 11 }} width={48} />
-              <Tooltip formatter={(value) => formatNumber(Number(value))} />
-              <Bar dataKey="value" fill="#1670df" name="Atendimentos" radius={[8, 8, 0, 0]} />
+            <BarChart data={monthly} margin={{ bottom: 0, left: 0, right: 4, top: 24 }}>
+              <CartesianGrid stroke="#e5edf7" vertical={false} />
+              <XAxis axisLine={{ stroke: "#c3d0e2" }} dataKey="label" interval="preserveStartEnd" minTickGap={4} tick={{ fill: "#52637f", fontSize: 12 }} tickLine={false} />
+              <YAxis axisLine={false} tick={{ fill: "#64748b", fontSize: 11 }} tickFormatter={formatCompact} tickLine={false} width={40} />
+              <Tooltip content={<MonthTooltip />} cursor={{ fill: "#eef5fc" }} />
+              <Bar dataKey="value" maxBarSize={44} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                {monthly.map((point, index) => <Cell key={point.label} fill={selectedMonth === null ? BAR : index === selectedMonth ? BAR_DARK : BAR_FADED} />)}
+                <LabelList dataKey="value" position="top" fill="#29436d" fontSize={11} fontWeight={700} stroke="#fff" strokeWidth={3} paintOrder="stroke" formatter={(value: unknown) => value === null || value === undefined ? "" : formatNumber(Number(value))} />
+              </Bar>
+              {peak && <ReferenceLine y={Math.round(monthly.reduce((sum, point) => sum + (point.value ?? 0), 0) / (12 - emptyMonths.length))} stroke="#64748b" strokeDasharray="5 4" />}
             </BarChart>
           </ResponsiveContainer>
-        </ChartCard>
-        <div className="rounded-[18px] bg-gradient-to-b from-[#123f86] to-[#082451] p-6 text-white shadow-lg">
-          <p className="text-sm font-bold text-blue-100">Total acumulado</p>
-          <p className="mt-3 text-4xl font-black">{formatNumber(total)}</p>
-          <div className="my-5 h-px bg-white/20" />
-          <p className="text-sm font-semibold text-amber-200">Maior valor em {peak.label}</p>
-          <p className="mt-1 text-2xl font-black">{formatNumber(peak.value)}</p>
-          {month === "all" ? <p className="mt-5 text-xs text-blue-100">Dezembro permanece zerado enquanto o mês não for fechado.</p> : null}
         </div>
-      </section>
+        <table className="sr-only">
+          <caption>Atendimentos por mês em {year}</caption>
+          <tbody>{monthly.map((point) => <tr key={point.label}><th scope="row">{point.label}</th><td>{point.value === null ? "Sem dados" : formatNumber(point.value)}</td></tr>)}</tbody>
+        </table>
+        {emptyMonths.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Sem dados publicados: {emptyMonths.join(", ")}.</p>}
+      </Panel>
 
-      <ChartCard icon={<ChartNoAxesCombined className="h-4 w-4" />} title={`Desempenho — ${networkLabel}`} subtitle="Compare a evolução mensal de todas as unidades. A unidade selecionada fica em destaque.">
-        <div className="h-[360px]">
-          <ResponsiveContainer height="100%" width="100%">
-            <LineChart data={MONTHS.map((label, index) => Object.fromEntries([["label", label], ...unitSeries.map((series) => [series.unit.id, series.points[index]?.value ?? 0])]))} margin={{ bottom: 8, left: 0, right: 18, top: 12 }}>
-              <CartesianGrid stroke="#dbeafe" strokeDasharray="3 3" />
-              <XAxis dataKey="label" tick={{ fill: "#29436d", fontSize: 12, fontWeight: 700 }} />
-              <YAxis tick={{ fill: "#64748b", fontSize: 11 }} width={48} />
-              <Tooltip formatter={(value) => formatNumber(Number(value))} />
-              {unitSeries.map((series) => <Line dataKey={series.unit.id} dot={false} key={series.unit.id} name={series.unit.name} stroke={unitId === "all" || unitId === series.unit.id ? series.color : `${series.color}55`} strokeWidth={unitId === series.unit.id ? 4 : unitId === "all" ? 2 : 1.5} type="monotone" />)}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-blue-50 pt-4 text-xs font-semibold text-slate-600">
-          {unitSeries.map((series) => <span className="inline-flex items-center gap-1.5" key={series.unit.id}><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: series.color }} />{series.unit.name}</span>)}
-        </div>
-      </ChartCard>
+      <Panel
+        icon={<LayoutGrid className="h-4 w-4" />}
+        title={`Desempenho por unidade — ${networkLabel}`}
+        subtitle={view === "cards" ? "Todas na mesma escala. Toque em uma barra para ver o valor, ou no nome para destacar a unidade." : "Quanto mais escura a célula, maior o volume. “–” indica sem dados."}
+        action={<Segmented label="Forma de visualização" value={view} onChange={setView} options={[{ value: "cards", label: "Gráficos" }, { value: "heatmap", label: "Mapa de calor" }]} />}
+      >
+        {series.length === 0 ? <Empty /> : view === "cards" ? (
+          <div className="grid grid-cols-2 gap-2 @lg:gap-3 @4xl:grid-cols-3 @7xl:grid-cols-4">
+            {series.map((row) => <UnitChart key={row.id} row={row} max={maxCell} selected={row.id === unitId} selectedMonth={selectedMonth} onSelect={() => toggleUnit(row.id)} />)}
+          </div>
+        ) : (
+          <div className="monitoramento-table-scroll">
+            <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-0.5 text-center text-xs tabular-nums">
+              <thead className="text-muted-foreground">
+                <tr>
+                  <th className="sticky left-0 z-10 w-32 bg-white py-1 text-left font-semibold @3xl:w-52">Unidade</th>
+                  {MONTHS.map((label, index) => <th className={cn("py-1 font-semibold", index === selectedMonth && "text-blue-950 underline underline-offset-4")} key={label}>{label}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {series.map((row) => (
+                  <tr key={row.id}>
+                    <th className="sticky left-0 z-10 bg-white text-left" scope="row">
+                      <button type="button" aria-pressed={row.id === unitId} className={cn("w-full rounded-md px-2 py-2 text-left text-blue-950", row.id === unitId && "bg-blue-100")} onClick={() => toggleUnit(row.id)} title={row.name}><span className="block truncate text-xs font-semibold">{row.name}</span></button>
+                    </th>
+                    {row.points.map((value, index) => {
+                      const step = value === null || value === 0 ? -1 : Math.min(HEAT.length - 1, Math.floor((value / maxCell) * HEAT.length));
+                      return (
+                        <td
+                          className={cn("h-9 rounded-[4px] font-semibold", value === null && "bg-slate-50 text-slate-400", value === 0 && "bg-slate-100 text-slate-600", step >= 0 && (step >= 4 ? "text-white" : "text-[#0b1f3f]"))}
+                          key={MONTHS[index]}
+                          style={step >= 0 ? { backgroundColor: HEAT[step] } : undefined}
+                          title={`${row.name} · ${MONTHS[index]}: ${value === null ? "sem dados" : formatNumber(value)}`}
+                        >
+                          {value === null ? "–" : formatCompact(value)}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
 
-      <section className="rounded-[18px] border border-blue-100 bg-white shadow-[var(--shadow-card)]">
-        <div className="border-b border-blue-100 p-5"><div className="flex items-center gap-2 text-base font-bold text-blue-950"><Building2 className="h-4 w-4 text-blue-700" /> Ranking de desempenho</div><p className="mt-1 text-sm text-muted-foreground">Total acumulado, média mensal e meses com informação publicada.</p></div>
-        <div className="monitoramento-table-scroll"><table className="w-full min-w-[680px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-muted-foreground"><tr><th className="px-5 py-3">Posição</th><th className="px-5 py-3">CRAS</th><th className="px-5 py-3">Total</th><th className="px-5 py-3">Média mensal</th><th className="px-5 py-3">Meses com dados</th></tr></thead><tbody>{ranking.map((row, index) => <tr className={cn("border-t border-blue-50", row.unit.id === unitId && "bg-blue-50/60")} key={row.unit.id}><td className="px-5 py-3 font-black text-blue-700">{index + 1}º</td><td className="px-5 py-3 font-bold text-blue-950">{row.unit.name}</td><td className="px-5 py-3 font-bold">{formatNumber(row.total)}</td><td className="px-5 py-3">{formatNumber(Math.round(row.total / 12))}</td><td className="px-5 py-3">{row.months}/12</td></tr>)}</tbody></table></div>
-      </section>
+      <Panel icon={<Trophy className="h-4 w-4" />} title={`Ranking de desempenho — ${periodLabel}`} subtitle="Total no período, média por mês com dados e meses publicados.">
+        {ranking.length === 0 ? <Empty /> : (
+          <>
+            <div className="hidden grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1.6fr)_5rem_6rem_5rem] gap-3 border-b border-blue-100 px-2 pb-2 text-xs font-semibold uppercase text-muted-foreground @3xl:grid" aria-hidden="true">
+              <span>Pos.</span><span>Unidade</span><span>Comparativo</span><span className="text-right">Total</span><span className="text-right">Média/mês</span><span className="text-right">Meses</span>
+            </div>
+            <ol>
+              {ranking.map((row, index) => (
+                <li className="border-b border-blue-50 last:border-0" key={row.id}>
+                  <button type="button" aria-pressed={row.id === unitId} onClick={() => toggleUnit(row.id)} className={cn("grid w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg px-2 py-3 text-left tabular-nums hover:bg-slate-50 @3xl:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1.6fr)_5rem_6rem_5rem]", row.id === unitId && "bg-blue-50 hover:bg-blue-50")}>
+                    <span className="text-sm font-extrabold text-blue-700">{index + 1}º</span>
+                    <span className="text-sm truncate font-bold text-blue-950">{row.name}</span>
+                    <span className="col-span-2 col-start-2 row-start-2 h-2 rounded-full bg-slate-100 @3xl:col-span-1 @3xl:col-start-3 @3xl:row-start-1">
+                      <span className="block h-full rounded-full" style={{ width: `${(row.total / maxRank) * 100}%`, backgroundColor: BAR }} />
+                    </span>
+                    <span className="col-start-3 row-start-1 text-right text-sm font-bold text-blue-950 @3xl:col-start-4">{row.months ? formatNumber(row.total) : "—"}</span>
+                    <span className="col-span-2 col-start-2 text-xs text-muted-foreground @3xl:col-span-1 @3xl:col-start-5 @3xl:row-start-1 @3xl:text-right @3xl:text-sm">
+                      <span className="@3xl:hidden">Média/mês: </span>{row.average === null ? "—" : formatNumber(row.average)}
+                      <span className="@3xl:hidden"> · {row.months} {row.months === 1 ? "mês" : "meses"} com dados</span>
+                    </span>
+                    <span className="hidden text-right text-sm @3xl:col-start-6 @3xl:row-start-1 @3xl:block">{row.months}/{selectedMonth === null ? 12 : 1}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </Panel>
     </PageContainer>
   );
 }
 
-function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
-  return <label className="block text-sm font-semibold text-blue-950"><span className="mb-1.5 block text-xs uppercase tracking-wide text-muted-foreground">{label}</span><select className="h-11 w-full rounded-xl border border-blue-100 bg-white px-3 text-sm shadow-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100" onChange={(event) => onChange(event.target.value)} value={value}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
+function UnitChart({ row, max, selected, selectedMonth, onSelect }: { row: Series; max: number; selected: boolean; selectedMonth: number | null; onSelect: () => void }) {
+  const [hovered, setHovered] = useState<number | null>(null);
+  const informed = row.points.filter((value): value is number => value !== null);
+  const focus = hovered ?? selectedMonth;
+  const focusValue = focus === null ? null : row.points[focus];
+  const readout = focus !== null
+    ? `${MONTHS[focus]}: ${focusValue === null ? "sem dados" : formatNumber(focusValue!)}`
+    : informed.length ? `Total: ${formatNumber(informed.reduce((sum, value) => sum + value, 0))}` : "Sem dados";
+
+  return (
+    <article className={cn("min-w-0 rounded-2xl border p-3 transition", selected ? "border-blue-500 bg-blue-50/60 ring-2 ring-blue-200" : "border-blue-100 bg-white")}>
+      <button type="button" aria-pressed={selected} className="block w-full text-left text-blue-950" onClick={onSelect} title={row.name}><span className="block truncate text-sm font-bold">{row.name}</span></button>
+      <p className="mt-0.5 text-xs font-semibold tabular-nums text-muted-foreground" aria-live="polite">{readout}</p>
+      <div className="mt-3 flex h-20 items-stretch gap-0.5 border-b border-slate-300" onPointerLeave={(event) => { if (event.pointerType === "mouse") setHovered(null); }}>
+        {row.points.map((value, index) => (
+          <div aria-label={`${MONTHS[index]}: ${value === null ? "sem dados" : formatNumber(value)}`} className={cn("flex flex-1 cursor-pointer items-end rounded-t", hovered === index && "bg-blue-100/70")} key={MONTHS[index]} onClick={() => setHovered(index)} onPointerEnter={() => setHovered(index)} role="img">
+            {value !== null && <div className="w-full rounded-t-[3px]" style={{ height: `${Math.max(2, (value / max) * 100)}%`, backgroundColor: focus === null ? BAR : focus === index ? BAR_DARK : BAR_FADED }} />}
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 flex gap-0.5 text-center text-[10px] text-slate-500" aria-hidden="true">
+        {MONTHS.map((label) => <span className="flex-1" key={label}>{label[0]}</span>)}
+      </div>
+    </article>
+  );
 }
 
-function ChartCard({ icon, title, subtitle, children }: { icon: React.ReactNode; title: string; subtitle: string; children: React.ReactNode }) {
-  return <section className="rounded-[18px] border border-blue-100 bg-white p-5 shadow-[var(--shadow-card)]"><div className="mb-4 flex items-start gap-3"><span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-700">{icon}</span><div><h2 className="font-bold text-blue-950">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{subtitle}</p></div></div><div className="h-[320px]">{children}</div></section>;
+function MonthTooltip({ active, payload }: { active?: boolean; payload?: { payload: { label: string; value: MonthValue; reporting: number; expected: number } }[] }) {
+  const point = payload?.[0]?.payload;
+  if (!active || !point) return null;
+
+  return (
+    <div className="rounded-xl border border-blue-100 bg-white px-3 py-2 text-xs shadow-lg">
+      <p className="font-semibold text-muted-foreground">{point.label}</p>
+      <p className="text-base font-extrabold text-blue-950">{point.value === null ? "Sem dados" : formatNumber(point.value)}</p>
+      <p className="text-muted-foreground">{point.reporting} de {point.expected} unidade(s) informaram</p>
+    </div>
+  );
+}
+
+function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (value: T) => void; options: { value: T; label: string }[] }) {
+  return (
+    <div className="flex h-11 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button type="button" aria-pressed={option.value === value} className={cn("flex-1 whitespace-nowrap rounded-lg px-3", option.value === value ? "bg-white text-blue-800 shadow-sm" : "text-slate-600 hover:text-blue-950")} key={option.value} onClick={() => onChange(option.value)}>
+          <span className="text-sm font-semibold">{option.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function FilterSelect({ label, value, onChange, options, className }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[]; className?: string }) {
+  return (
+    <label className={cn("block min-w-0", className)}>
+      <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+      <select className="h-11 w-full min-w-0 rounded-xl border border-blue-100 bg-white px-3 text-sm text-blue-950 shadow-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" onChange={(event) => onChange(event.target.value)} value={value}>
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function Panel({ icon, title, subtitle, action, children }: { icon: ReactNode; title: string; subtitle: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="min-w-0 rounded-[18px] border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">{icon}</span>
+          <div className="min-w-0">
+            <h2 className="font-bold text-blue-950">{title}</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>
+          </div>
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Empty() {
+  return <p className="py-10 text-center text-sm text-muted-foreground">Nenhuma unidade encontrada para esta rede.</p>;
 }
 
 function formatNumber(value: number) { return new Intl.NumberFormat("pt-BR").format(value); }
+function formatCompact(value: number) { return value < 10000 ? formatNumber(value) : new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(value); }
