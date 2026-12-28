@@ -59,7 +59,9 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   const selectedIndicator = rmaIndicators.find((indicator) => indicator.id === indicatorId);
   const effectiveServiceType = selectedIndicator ? indicatorNetwork(selectedIndicator.code) : "all";
   const indicatorOptions = rmaIndicators.map((indicator) => ({ value: indicator.id, label: indicator.displayName }));
+  const isPaif = selectedIndicator?.code === "rma_2026_familias_paif";
   const isPaefi = selectedIndicator?.code === "rma_2026_familias_paefi";
+  const isFamilyFollowUp = isPaif || isPaefi;
   const chartBar = isPaefi ? RED : BAR;
   const chartBarDark = isPaefi ? RED_DARK : BAR_DARK;
   const chartBarFaded = isPaefi ? RED_FADED : BAR_FADED;
@@ -115,11 +117,20 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   const period = monthly.filter((point, index) => point.value !== null && (selectedMonth === null || index === selectedMonth));
   const total = period.reduce((sum, point) => sum + (point.value ?? 0), 0);
   const average = period.length ? Math.round(total / period.length) : null;
+  const periodLabel = selectedMonth === null ? year : `${MONTHS[selectedMonth]}/${year}`;
+  const latestInformed = [...monthly].reverse().find((point) => point.value !== null) ?? null;
+  const familyFollowUpPoint = selectedMonth === null ? latestInformed : period[0] ?? null;
+  const summaryValue = isFamilyFollowUp ? familyFollowUpPoint?.value ?? null : period.length ? total : null;
+  const summaryLabel = isFamilyFollowUp
+    ? selectedMonth === null ? "Último valor informado" : `Valor de ${periodLabel}`
+    : `Total em ${periodLabel}`;
+  const summaryDescription = isFamilyFollowUp && familyFollowUpPoint
+    ? `${familyFollowUpPoint.label}/${year}`
+    : undefined;
   const peak = monthly.reduce<(typeof monthly)[number] | null>(
     (best, point) => point.value !== null && (best === null || point.value > (best.value ?? 0)) ? point : best,
     null,
   );
-  const periodLabel = selectedMonth === null ? year : `${MONTHS[selectedMonth]}/${year}`;
   const emptyMonths = monthly.filter((point) => point.value === null).map((point) => point.label);
   const reportingUnits = (activeUnit ? [activeUnit] : series).filter((row) =>
     row.points.some((value, index) => value !== null && (selectedMonth === null || index === selectedMonth))).length;
@@ -165,7 +176,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
       </section>
 
       <section aria-label="Resumo" className="grid grid-cols-2 gap-3 @5xl:grid-cols-4 [&_.icon-surface]:hidden @3xl:[&_.icon-surface]:inline-flex">
-        <MetricCard icon="indicators" label={`Total em ${periodLabel}`} value={period.length ? formatNumber(total) : "—"} />
+        <MetricCard icon="indicators" label={summaryLabel} value={summaryValue === null ? "—" : formatNumber(summaryValue)} description={summaryDescription} />
         <MetricCard icon="executive" label={selectedMonth === null ? "Média mensal" : "Média do mês"} value={average === null ? "—" : formatNumber(average)} description={selectedMonth === null ? `${period.length} meses com dados` : undefined} />
         <MetricCard icon="indicators" label="Maior mês do ano" value={peak ? formatNumber(peak.value ?? 0) : "—"} description={peak ? `${peak.label}/${year}` : undefined} />
         <MetricCard icon="units" label="Unidades com dados" value={`${reportingUnits} de ${activeUnit ? 1 : series.length}`} description={activeUnit?.name ?? networkLabel} />
