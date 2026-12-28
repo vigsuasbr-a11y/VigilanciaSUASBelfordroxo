@@ -27,6 +27,10 @@ const BAR_DARK = "#0d366b";
 const BAR_FADED = "#b7d3f6";
 /** Escala sequencial (claro → escuro) do mapa de calor. */
 const HEAT = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"];
+const RED = "#dc2626";
+const RED_DARK = "#991b1b";
+const RED_FADED = "#fecaca";
+const RED_HEAT = ["#fee2e2", "#fecaca", "#fca5a5", "#f87171", "#ef4444", "#dc2626", "#991b1b"];
 
 type Network = "all" | "cras" | "creas" | "centro_pop";
 /** `null` = nenhuma informação publicada (diferente de zero). */
@@ -55,6 +59,11 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   const selectedIndicator = rmaIndicators.find((indicator) => indicator.id === indicatorId);
   const effectiveServiceType = selectedIndicator ? indicatorNetwork(selectedIndicator.code) : "all";
   const indicatorOptions = rmaIndicators.map((indicator) => ({ value: indicator.id, label: indicator.displayName }));
+  const isPaefi = selectedIndicator?.code === "rma_2026_familias_paefi";
+  const chartBar = isPaefi ? RED : BAR;
+  const chartBarDark = isPaefi ? RED_DARK : BAR_DARK;
+  const chartBarFaded = isPaefi ? RED_FADED : BAR_FADED;
+  const heatScale = isPaefi ? RED_HEAT : HEAT;
 
   const visibleUnits = useMemo(
     () => data.units.filter((unit) =>
@@ -123,6 +132,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
 
   const maxCell = Math.max(1, ...series.flatMap((row) => row.points.map((value) => value ?? 0)));
   const maxRank = Math.max(1, ...ranking.map((row) => row.total));
+  const maxMonthly = Math.max(1, ...monthly.map((point) => point.value ?? 0));
   const toggleUnit = (id: string) => setUnitId((current) => current === id ? "all" : id);
 
   return (
@@ -170,7 +180,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
               <YAxis axisLine={false} tick={{ fill: "#64748b", fontSize: 11 }} tickFormatter={formatCompact} tickLine={false} width={40} />
               <Tooltip content={<MonthTooltip />} cursor={{ fill: "#eef5fc" }} />
               <Bar dataKey="value" maxBarSize={44} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                {monthly.map((point, index) => <Cell key={point.label} fill={selectedMonth === null ? BAR : index === selectedMonth ? BAR_DARK : BAR_FADED} />)}
+                {monthly.map((point, index) => <Cell key={point.label} fill={isPaefi ? scaleColor(point.value, maxMonthly, heatScale) : selectedMonth === null ? chartBar : index === selectedMonth ? chartBarDark : chartBarFaded} />)}
                 <LabelList dataKey="value" position="top" fill="#29436d" fontSize={11} fontWeight={700} stroke="#fff" strokeWidth={3} paintOrder="stroke" formatter={(value: unknown) => value === null || value === undefined ? "" : formatNumber(Number(value))} />
               </Bar>
               {peak && <ReferenceLine y={Math.round(monthly.reduce((sum, point) => sum + (point.value ?? 0), 0) / (12 - emptyMonths.length))} stroke="#64748b" strokeDasharray="5 4" />}
@@ -192,7 +202,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
       >
         {series.length === 0 ? <Empty /> : view === "cards" ? (
           <div className="grid grid-cols-2 gap-2 @lg:gap-3 @4xl:grid-cols-3 @7xl:grid-cols-4">
-            {series.map((row) => <UnitChart key={row.id} row={row} max={maxCell} selected={row.id === unitId} selectedMonth={selectedMonth} onSelect={() => toggleUnit(row.id)} />)}
+            {series.map((row) => <UnitChart key={row.id} row={row} max={maxCell} selected={row.id === unitId} selectedMonth={selectedMonth} colors={isPaefi ? RED_HEAT : HEAT} bar={chartBar} barDark={chartBarDark} barFaded={chartBarFaded} onSelect={() => toggleUnit(row.id)} />)}
           </div>
         ) : (
           <div className="monitoramento-table-scroll">
@@ -210,12 +220,12 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
                       <button type="button" aria-pressed={row.id === unitId} className={cn("w-full rounded-md px-2 py-2 text-left text-blue-950", row.id === unitId && "bg-blue-100")} onClick={() => toggleUnit(row.id)} title={row.name}><span className="block truncate text-xs font-semibold">{row.name}</span></button>
                     </th>
                     {row.points.map((value, index) => {
-                      const step = value === null || value === 0 ? -1 : Math.min(HEAT.length - 1, Math.floor((value / maxCell) * HEAT.length));
+                      const step = value === null || value === 0 ? -1 : Math.min(heatScale.length - 1, Math.floor((value / maxCell) * heatScale.length));
                       return (
                         <td
                           className={cn("h-9 rounded-[4px] font-semibold", value === null && "bg-slate-50 text-slate-400", value === 0 && "bg-slate-100 text-slate-600", step >= 0 && (step >= 4 ? "text-white" : "text-[#0b1f3f]"))}
                           key={MONTHS[index]}
-                          style={step >= 0 ? { backgroundColor: HEAT[step] } : undefined}
+                          style={step >= 0 ? { backgroundColor: heatScale[step] } : undefined}
                           title={`${row.name} · ${MONTHS[index]}: ${value === null ? "sem dados" : formatNumber(value)}`}
                         >
                           {value === null ? "–" : formatCompact(value)}
@@ -243,7 +253,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
                     <span className="text-sm font-extrabold text-blue-700">{index + 1}º</span>
                     <span className="text-sm truncate font-bold text-blue-950">{row.name}</span>
                     <span className="col-span-2 col-start-2 row-start-2 h-2 rounded-full bg-slate-100 @3xl:col-span-1 @3xl:col-start-3 @3xl:row-start-1">
-                      <span className="block h-full rounded-full" style={{ width: `${(row.total / maxRank) * 100}%`, backgroundColor: BAR }} />
+                      <span className="block h-full rounded-full" style={{ width: `${(row.total / maxRank) * 100}%`, backgroundColor: chartBar }} />
                     </span>
                     <span className="col-start-3 row-start-1 text-right text-sm font-bold text-blue-950 @3xl:col-start-4">{row.months ? formatNumber(row.total) : "—"}</span>
                     <span className="col-span-2 col-start-2 text-xs text-muted-foreground @3xl:col-span-1 @3xl:col-start-5 @3xl:row-start-1 @3xl:text-right @3xl:text-sm">
@@ -262,7 +272,12 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   );
 }
 
-function UnitChart({ row, max, selected, selectedMonth, onSelect }: { row: Series; max: number; selected: boolean; selectedMonth: number | null; onSelect: () => void }) {
+function scaleColor(value: number | null, max: number, colors: string[]) {
+  if (value === null || value <= 0) return colors[0];
+  return colors[Math.min(colors.length - 1, Math.floor((value / max) * colors.length))];
+}
+
+function UnitChart({ row, max, selected, selectedMonth, colors, bar, barDark, barFaded, onSelect }: { row: Series; max: number; selected: boolean; selectedMonth: number | null; colors: string[]; bar: string; barDark: string; barFaded: string; onSelect: () => void }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const informed = row.points.filter((value): value is number => value !== null);
   const focus = hovered ?? selectedMonth;
@@ -278,7 +293,7 @@ function UnitChart({ row, max, selected, selectedMonth, onSelect }: { row: Serie
       <div className="mt-3 flex h-20 items-stretch gap-0.5 border-b border-slate-300" onPointerLeave={(event) => { if (event.pointerType === "mouse") setHovered(null); }}>
         {row.points.map((value, index) => (
           <div aria-label={`${MONTHS[index]}: ${value === null ? "sem dados" : formatNumber(value)}`} className={cn("flex flex-1 cursor-pointer items-end rounded-t", hovered === index && "bg-blue-100/70")} key={MONTHS[index]} onClick={() => setHovered(index)} onPointerEnter={() => setHovered(index)} role="img">
-            {value !== null && <div className="w-full rounded-t-[3px]" style={{ height: `${Math.max(2, (value / max) * 100)}%`, backgroundColor: focus === null ? BAR : focus === index ? BAR_DARK : BAR_FADED }} />}
+            {value !== null && <div className="w-full rounded-t-[3px]" style={{ height: `${Math.max(2, (value / max) * 100)}%`, backgroundColor: colors === HEAT || colors === RED_HEAT ? scaleColor(value, max, colors) : focus === null ? bar : focus === index ? barDark : barFaded }} />}
           </div>
         ))}
       </div>
