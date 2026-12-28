@@ -35,6 +35,7 @@ type Series = { id: string; name: string; points: MonthValue[] };
 
 function indicatorNetwork(code: string): Network {
   if (code.includes("centro_pop")) return "centro_pop";
+  if (code.includes("atendimentos_cras")) return "cras";
   if (code.includes("paefi")) return "creas";
   if (code.includes("paif")) return "cras";
   return "all";
