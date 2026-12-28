@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { Breadcrumbs } from "@/monitoramento/components/layout/breadcrumbs";
+import { WelcomeToast } from "@/monitoramento/components/auth/welcome-toast";
 import { AppIcon, type AppIconName } from "@/monitoramento/components/ui/app-icon";
 import { cn } from "@/monitoramento/lib/utils/cn";
 
@@ -242,6 +243,10 @@ export function AdminShellClient({
         </main>
         <span className="sr-only">{appName}</span>
       </div>
+      <WelcomeToast
+        name={user.displayName}
+        profile={user.roles.join(", ") || "Usuário"}
+      />
     </div>
   );
 }
