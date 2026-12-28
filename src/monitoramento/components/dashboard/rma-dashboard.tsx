@@ -33,21 +33,35 @@ type Network = "all" | "cras" | "creas" | "centro_pop";
 type MonthValue = number | null;
 type Series = { id: string; name: string; points: MonthValue[] };
 
+function indicatorNetwork(code: string): Network {
+  if (code.includes("centro_pop")) return "centro_pop";
+  if (code.includes("paefi")) return "creas";
+  if (code.includes("paif")) return "cras";
+  return "all";
+}
+
 export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   const rmaForm = data.formVersions.find((form) => form.code === "rma-2026-v1");
   const rmaIndicators = data.indicators.filter((indicator) => indicator.formVersionId === rmaForm?.id);
+  const defaultIndicator = rmaIndicators.find((indicator) => indicatorNetwork(indicator.code) === "cras") ?? rmaIndicators[0];
   const [year, setYear] = useState("2026");
   const [month, setMonth] = useState("all");
-  const [indicatorId, setIndicatorId] = useState(rmaIndicators[0]?.id ?? "all");
+  const [indicatorId, setIndicatorId] = useState(defaultIndicator?.id ?? "all");
   const [unitId, setUnitId] = useState("all");
-  const [serviceType, setServiceType] = useState<Network>("cras");
+  const [serviceType, setServiceType] = useState<Network>(defaultIndicator ? indicatorNetwork(defaultIndicator.code) : "cras");
   const [view, setView] = useState<"cards" | "heatmap">("cards");
+
+  const selectedIndicator = rmaIndicators.find((indicator) => indicator.id === indicatorId);
+  const effectiveServiceType = serviceType === "all" ? "all" : selectedIndicator ? indicatorNetwork(selectedIndicator.code) : serviceType;
+  const indicatorOptions = rmaIndicators
+    .filter((indicator) => serviceType === "all" || indicatorNetwork(indicator.code) === serviceType)
+    .map((indicator) => ({ value: indicator.id, label: indicator.displayName }));
 
   const visibleUnits = useMemo(
     () => data.units.filter((unit) =>
       (unit.unitType === "cras" || unit.unitType === "creas" || unit.unitType === "centro_pop")
-      && (serviceType === "all" || unit.unitType === serviceType)),
-    [data.units, serviceType],
+      && (effectiveServiceType === "all" || unit.unitType === effectiveServiceType)),
+    [data.units, effectiveServiceType],
   );
 
   /** Uma única passada pelos snapshots: unidade → 12 meses. */
@@ -74,8 +88,8 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
 
   const selectedMonth = month === "all" ? null : Number(month) - 1;
   const activeUnit = series.find((row) => row.id === unitId);
-  const networkLabel = serviceType === "all" ? "CRAS, CREAS e Centro POP" : serviceType === "centro_pop" ? "Centro POP" : serviceType.toUpperCase();
-  const unitNoun = serviceType === "all" ? "unidades" : networkLabel;
+  const networkLabel = effectiveServiceType === "all" ? "CRAS, CREAS e Centro POP" : effectiveServiceType === "centro_pop" ? "Centro POP" : effectiveServiceType.toUpperCase();
+  const unitNoun = effectiveServiceType === "all" ? "unidades" : networkLabel;
 
   const monthly = useMemo(() => {
     const scope = activeUnit ? [activeUnit] : series;
@@ -130,12 +144,28 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
             <Segmented
               label="Rede"
               value={serviceType}
-              onChange={(value) => { setServiceType(value); setUnitId("all"); }}
+              onChange={(value) => {
+                setServiceType(value);
+                setUnitId("all");
+                const nextIndicator = rmaIndicators.find((indicator) => indicatorNetwork(indicator.code) === value);
+                if (value !== "all" && nextIndicator) setIndicatorId(nextIndicator.id);
+              }}
               options={[{ value: "cras", label: "CRAS" }, { value: "creas", label: "CREAS" }, { value: "centro_pop", label: "Centro POP" }, { value: "all", label: "Todos" }]}
             />
           </div>
           <FilterSelect label="Ano" value={year} onChange={setYear} options={[{ value: "2026", label: "2026" }]} />
-          <FilterSelect className="order-last col-span-2 @4xl:order-none @4xl:col-span-1" label="Indicador" value={indicatorId} onChange={setIndicatorId} options={rmaIndicators.map((indicator) => ({ value: indicator.id, label: indicator.displayName }))} />
+          <FilterSelect
+            className="order-last col-span-2 @4xl:order-none @4xl:col-span-1"
+            label="Indicador"
+            value={indicatorId}
+            onChange={(value) => {
+              const nextIndicator = rmaIndicators.find((indicator) => indicator.id === value);
+              setIndicatorId(value);
+              setUnitId("all");
+              if (nextIndicator) setServiceType(indicatorNetwork(nextIndicator.code));
+            }}
+            options={indicatorOptions}
+          />
           <FilterSelect label="Competência" value={month} onChange={setMonth} options={[{ value: "all", label: "Todos" }, ...MONTHS.map((label, index) => ({ value: String(index + 1), label }))]} />
           <FilterSelect className="order-last col-span-2 @4xl:order-none @4xl:col-span-1" label="Unidade em destaque" value={unitId} onChange={setUnitId} options={[{ value: "all", label: "Todas" }, ...visibleUnits.map((unit) => ({ value: unit.id, label: unit.name }))]} />
         </div>
