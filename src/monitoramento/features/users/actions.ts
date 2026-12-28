@@ -243,29 +243,42 @@ export async function changeManagedUserPasswordAction(
     };
   }
 
-  const { data: target, error: targetError } = await supabase
+  // Use the Auth admin API as the source of truth for the target account.
+  // This avoids a profile RLS/query failure preventing an otherwise valid reset.
+  const { data: authTarget, error: authTargetError } =
+    await admin.auth.admin.getUserById(parsed.data.userId);
+
+  if (authTargetError || !authTarget.user) {
+    return { ok: false, message: "Usuário não encontrado na autenticação." };
+  }
+
+  const { data: profileTarget } = await supabase
     .from("profiles")
-    .select("id, display_name, full_name")
+    .select("display_name, full_name")
     .eq("id", parsed.data.userId)
     .maybeSingle();
 
-  if (targetError || !target) {
-    return { ok: false, message: "Usuário não encontrado." };
-  }
-
-  const { error } = await admin.auth.admin.updateUserById(target.id, {
+  const { error } = await admin.auth.admin.updateUserById(authTarget.user.id, {
     password: parsed.data.password,
   });
 
   if (error) {
-    return { ok: false, message: "Não foi possível alterar a senha." };
+    return {
+      ok: false,
+      message: "Não foi possível alterar a senha na autenticação.",
+    };
   }
 
   revalidateUsers();
 
   return {
     ok: true,
-    message: `Senha de ${target.display_name || target.full_name} atualizada com sucesso.`,
+    message: `Senha de ${
+      profileTarget?.display_name ||
+      profileTarget?.full_name ||
+      authTarget.user.email ||
+      "usuário"
+    } atualizada com sucesso.`,
   };
 }
 
