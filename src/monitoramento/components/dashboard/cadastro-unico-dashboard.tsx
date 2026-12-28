@@ -73,7 +73,7 @@ export function CadastroUnicoDashboard() {
         <Select label="Competência" value={month} onChange={setMonth} options={[["all", "Todos"], ...MONTHS.map((label, index) => [String(index + 1), label] as [string, string])]} />
         <Select label="Unidade" value={unit} onChange={setUnit} options={[["all", "Todas"], ...options.units.map((item) => [item.label, item.label] as [string, string])]} />
         <Select label="Procedimento" value={procedure} onChange={setProcedure} options={[["all", "Todos"], ...options.procedures.map((item) => [item.label, formatProcedureLabel(item.label)] as [string, string])]} />
-        <Select label="Benefício" value={benefit} onChange={setBenefit} options={[["all", "Todos"], ...options.benefits.map((item) => [item.label, item.label] as [string, string])]} />
+        <Select label="Benefício" value={benefit} onChange={setBenefit} options={[["all", "Todos"], ...options.benefits.map((item) => [item.label, formatBenefitLabel(item.label)] as [string, string])]} />
       </section>
 
       {error ? <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div> : null}
@@ -135,6 +135,20 @@ function formatProcedureLabel(value: string) {
     "1º cadastro": "1º Cadastro",
     "1o cadastro": "1º Cadastro",
     exclusao: "Exclusão",
+  };
+  return labels[normalized] ?? value;
+}
+
+function formatBenefitLabel(value: string) {
+  const normalized = value.trim().toLocaleLowerCase("pt-BR");
+  const labels: Record<string, string> = {
+    liberado: "Liberado",
+    "familia nao beneficiaria": "Família não beneficiária",
+    "somente solicitacao de reversao": "Somente solicitação de reversão",
+    bloqueado: "Bloqueado",
+    "sem informacao do beneficio": "Sem informação do benefício",
+    cancelado: "Cancelado",
+    suspenso: "Suspenso",
   };
   return labels[normalized] ?? value;
 }
