@@ -5,7 +5,6 @@ import { AppIcon, type AppIconName } from "@/monitoramento/components/ui/app-ico
 import { EmptyState } from "@/monitoramento/components/ui/empty-state";
 import { MetricCard } from "@/monitoramento/components/ui/metric-card";
 import { PageContainer } from "@/monitoramento/components/ui/page-container";
-import { PageHeader } from "@/monitoramento/components/ui/page-header";
 import { SectionCard } from "@/monitoramento/components/ui/section-card";
 import { StatusBadge } from "@/monitoramento/components/ui/status-badge";
 import { getSessionContext } from "@/monitoramento/lib/auth/session";
@@ -27,32 +26,32 @@ type QuickAction = {
 
 const quickActions: QuickAction[] = [
   {
-    title: "Abrir competências",
-    description: "Acompanhe ou crie preenchimentos mensais por unidade.",
-    href: "/monitoramento/competencias",
-    icon: "competencies",
-    permissions: ["competencies.view"],
+    title: "Dados RMA",
+    description: "Consulte atendimentos e acompanhamentos por serviço e unidade.",
+    href: "/monitoramento/rma",
+    icon: "executive",
+    permissions: ["dashboard.executive.view"],
   },
   {
-    title: "Acompanhar pendências",
-    description: "Veja atrasos, devoluções e unidades ainda sem envio.",
-    href: "/monitoramento/operacional",
-    icon: "operational",
-    permissions: ["competencies.view"],
+    title: "Cadastro Único",
+    description: "Acompanhe os registros de atendimento e os indicadores do CadÚnico.",
+    href: "/monitoramento/cadastro-unico",
+    icon: "users",
+    permissions: ["dashboard.executive.view"],
   },
   {
-    title: "Consultar resultados",
-    description: "Analise somente dados publicados e consolidados.",
+    title: "Dashboard Executivo",
+    description: "Leia os resultados consolidados da rede socioassistencial.",
     href: "/monitoramento/executivo",
     icon: "executive",
     permissions: ["dashboard.executive.view"],
   },
   {
-    title: "Administrar formulários",
-    description: "Confira formulários, complexos e indicadores por setor.",
-    href: "/monitoramento/formularios",
-    icon: "forms",
-    permissions: ["indicators.view"],
+    title: "Lançamento mensal",
+    description: "Alimente os dados do RMA mês a mês, quando necessário.",
+    href: "/monitoramento/rma/lancamento",
+    icon: "competencies",
+    permissions: ["competencies.view"],
   },
 ];
 
@@ -68,11 +67,6 @@ export default async function HomePage() {
   const activePse = units.filter(
     (unit) => unit.active && unit.unit_type === "creas",
   ).length;
-  const complexoCidadania = 1;
-  const territoryTotal = Math.max(
-    activePsb + activePse + activeCentroPop + complexoCidadania,
-    1,
-  );
   const visibleActions = quickActions.filter((action) =>
     hasAnyPermission(context.permissions, action.permissions),
   );
@@ -159,14 +153,14 @@ export default async function HomePage() {
           value={activeCentroPop}
         />
         <MetricCard
-          description="Integração territorial e cidadania"
-          icon="groups"
-          label="Complexo da Cidadania"
-          value={complexoCidadania}
+          description="RMA, CadÚnico e Executivo"
+          icon="executive"
+          label="Painéis disponíveis"
+          value="3"
         />
       </section>
 
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <section>
         <SectionCard
           actions={
             canManageUsers ? (
@@ -179,15 +173,16 @@ export default async function HomePage() {
               </Link>
             ) : null
           }
-          description="Atalhos organizados conforme seu perfil de acesso."
+          className="border-blue-100/90 bg-[linear-gradient(145deg,#ffffff_0%,#f7fbff_100%)]"
+          description="Acesse diretamente as áreas que concentram a rotina de monitoramento."
           icon="activity"
-          title="Ações rápidas"
+          title="Acesso rápido"
         >
           {visibleActions.length > 0 ? (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               {visibleActions.map((action) => (
                 <Link
-                  className="interactive-card group rounded-[var(--radius-xl)] border border-blue-100 bg-[linear-gradient(135deg,#ffffff,#f5f9ff)] p-5 text-blue-950 shadow-sm"
+                  className="interactive-card group rounded-[var(--radius-xl)] border border-blue-100 bg-white p-4 text-blue-950 shadow-sm hover:border-blue-300 hover:shadow-md"
                   href={action.href}
                   key={action.href}
                 >
@@ -218,52 +213,10 @@ export default async function HomePage() {
             />
           )}
         </SectionCard>
-
-        <SectionCard
-          description="Distribuição dos serviços acompanhados."
-          icon="coverage"
-          title="Território"
-        >
-          <div className="space-y-5">
-            <TerritoryBar
-              label="PSB"
-              total={territoryTotal}
-              value={activePsb}
-            />
-            <TerritoryBar
-              label="PSE"
-              total={territoryTotal}
-              value={activePse}
-            />
-            <TerritoryBar
-              label="Centro POP"
-              total={territoryTotal}
-              value={activeCentroPop}
-            />
-            <TerritoryBar
-              label="Complexo da Cidadania"
-              total={territoryTotal}
-              value={complexoCidadania}
-            />
-          </div>
-        </SectionCard>
       </section>
-
-      <PageHeader
-        badge={
-          <StatusBadge icon="info" tone="info">
-            Próxima ação
-          </StatusBadge>
-        }
-        description="Comece em Competências para acompanhar o preenchimento mensal, use o Monitoramento Operacional para controlar pendências e consulte o Dashboard Executivo apenas para dados publicados."
-        icon="success"
-        title="Rotina recomendada"
-        variant="operational"
-      />
     </PageContainer>
   );
 }
-
 function greeting(): string {
   const hour = Number(
     new Intl.DateTimeFormat("pt-BR", {
@@ -278,33 +231,3 @@ function greeting(): string {
   return "Boa noite";
 }
 
-function TerritoryBar({
-  label,
-  total,
-  value,
-}: {
-  label: string;
-  total: number;
-  value: number;
-}) {
-  const width = `${Math.max(6, Math.round((value / total) * 100))}%`;
-
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-slate-700">{label}</span>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-blue-950">
-          {value}
-        </span>
-      </div>
-      <div className="h-10 overflow-hidden rounded-[var(--radius-md)] bg-[linear-gradient(180deg,#f8fbff,#edf4fb)] shadow-inner">
-        <div
-          className="flex h-full items-center justify-end rounded-[var(--radius-md)] bg-[linear-gradient(90deg,#167be7,#075ba5)] pr-3 text-sm font-semibold text-white shadow-[0_0_18px_rgba(22,123,231,0.22)]"
-          style={{ width }}
-        >
-          {value}
-        </div>
-      </div>
-    </div>
-  );
-}
