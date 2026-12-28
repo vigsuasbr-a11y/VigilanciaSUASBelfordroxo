@@ -65,6 +65,12 @@ const navSections: ServerNavSection[] = [
         permissions: ["dashboard.executive.view"],
       },
       {
+        href: "/monitoramento/cadastro-unico" as Route,
+        icon: "users",
+        label: "Cadastro Único",
+        permissions: ["dashboard.view"],
+      },
+      {
         href: "/monitoramento/formularios" as Route,
         icon: "forms",
         label: "Formulários",

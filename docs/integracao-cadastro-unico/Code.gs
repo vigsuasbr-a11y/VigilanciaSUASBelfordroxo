@@ -41,7 +41,7 @@ function configurarPropriedades() {
   }, false);
 }
 
-/** Cria os gatilhos instaláveis: envio do formulário e sincronização a cada 5 min. */
+/** Cria os gatilhos instaláveis: envio do formulário e sincronização a cada minuto. */
 function instalarGatilhos() {
   removerGatilhosDaIntegracao_();
   const spreadsheet = abrirPlanilha_();
@@ -53,7 +53,7 @@ function instalarGatilhos() {
 
   ScriptApp.newTrigger('sincronizarPendentes')
     .timeBased()
-    .everyMinutes(5)
+    .everyMinutes(1)
     .create();
 }
 
