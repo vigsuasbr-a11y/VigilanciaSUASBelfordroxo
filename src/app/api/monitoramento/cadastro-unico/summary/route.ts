@@ -32,28 +32,43 @@ export async function GET(request: Request) {
   const procedure = normalizeFilter(url.searchParams.get("procedure"));
   const benefit = normalizeFilter(url.searchParams.get("benefit"));
 
-  let query = admin
-    .from("cadastro_unico_records")
-    .select("attended_at, unit_name, procedure_code, benefit_status, single_person_family, updated_at")
-    .gte("attended_at", `${year}-01-01T00:00:00.000Z`)
-    .lt("attended_at", `${year + 1}-01-01T00:00:00.000Z`)
-    .order("attended_at", { ascending: true });
+  const startDate = month
+    ? new Date(Date.UTC(year, month - 1, 1)).toISOString()
+    : `${year}-01-01T00:00:00.000Z`;
+  const endDate = month
+    ? new Date(Date.UTC(year, month, 1)).toISOString()
+    : `${year + 1}-01-01T00:00:00.000Z`;
 
-  if (unit) query = query.eq("unit_name", unit);
-  if (procedure) query = query.eq("procedure_code", procedure);
-  if (benefit) query = query.eq("benefit_status", benefit);
-  if (month) {
-    const start = new Date(Date.UTC(year, month - 1, 1));
-    const end = new Date(Date.UTC(year, month, 1));
-    query = query.gte("attended_at", start.toISOString()).lt("attended_at", end.toISOString());
+  // PostgREST commonly caps a response at 1,000 rows. Paginate on the server
+  // so dashboards remain complete as the online spreadsheet grows, without
+  // sending raw records to the browser.
+  const pageSize = 1000;
+  const records: CadastroRecord[] = [];
+  let pageStart = 0;
+
+  while (true) {
+    let query = admin
+      .from("cadastro_unico_records")
+      .select("attended_at, unit_name, procedure_code, benefit_status, single_person_family, updated_at")
+      .gte("attended_at", startDate)
+      .lt("attended_at", endDate)
+      .order("attended_at", { ascending: true })
+      .range(pageStart, pageStart + pageSize - 1);
+
+    if (unit) query = query.eq("unit_name", unit);
+    if (procedure) query = query.eq("procedure_code", procedure);
+    if (benefit) query = query.eq("benefit_status", benefit);
+
+    const result = await query;
+    if (result.error) {
+      return NextResponse.json({ ok: false, error: "records_unavailable" }, { status: 503 });
+    }
+
+    const page = (result.data ?? []) as CadastroRecord[];
+    records.push(...page);
+    if (page.length < pageSize) break;
+    pageStart += pageSize;
   }
-
-  const result = await query;
-  if (result.error) {
-    return NextResponse.json({ ok: false, error: "records_unavailable" }, { status: 503 });
-  }
-
-  const records = (result.data ?? []) as CadastroRecord[];
   const monthly = Array.from({ length: 12 }, (_, index) => ({ month: index + 1, total: 0 }));
   const units = new Map<string, number>();
   const procedures = new Map<string, number>();
