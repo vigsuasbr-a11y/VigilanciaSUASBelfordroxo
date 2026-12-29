@@ -162,7 +162,7 @@ export function CadastroUnicoDashboard() {
                   <XAxis dataKey="label" interval="preserveStartEnd" minTickGap={4} tickLine={false} axisLine={{ stroke: "#c3d0e2" }} tick={{ fill: "#52637f", fontSize: 12 }} />
                   <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} tick={{ fill: "#64748b", fontSize: 11 }} tickFormatter={formatNumber} />
                   <Tooltip cursor={{ fill: "#eef5fc" }} formatter={(value) => [formatNumber(Number(value)), "Atendimentos"]} />
-                  <Bar dataKey="total" maxBarSize={44} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                  <Bar dataKey="total" maxBarSize={44} radius={[4, 4, 0, 0]} animationBegin={120} animationDuration={850} animationEasing="ease-out">
                     {view.chart.map((item, index) => (
                       <Cell key={item.label} fill={filters.month === "all" ? (item.partial ? BAR_FADED : BAR) : index === Number(filters.month) - 1 ? BAR_DARK : BAR_FADED} />
                     ))}

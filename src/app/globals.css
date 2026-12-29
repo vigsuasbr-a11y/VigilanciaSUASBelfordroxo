@@ -215,6 +215,30 @@ html.site-intro-active body {
   will-change: opacity, transform;
 }
 
+/* Entrada progressiva do conteúdo: mantém a leitura natural sem transformar a tela em um espetáculo. */
+.page-transition > * {
+  animation: page-content-enter 460ms var(--ease-premium) both;
+}
+
+.page-transition > *:nth-child(1) { animation-delay: 40ms; }
+.page-transition > *:nth-child(2) { animation-delay: 90ms; }
+.page-transition > *:nth-child(3) { animation-delay: 140ms; }
+.page-transition > *:nth-child(4) { animation-delay: 190ms; }
+.page-transition > *:nth-child(5) { animation-delay: 240ms; }
+.page-transition > *:nth-child(n + 6) { animation-delay: 280ms; }
+
+@keyframes page-content-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .surface-panel {
   position: relative;
   overflow: hidden;

@@ -249,7 +249,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
               <XAxis axisLine={{ stroke: "#c3d0e2" }} dataKey="label" interval="preserveStartEnd" minTickGap={4} tick={{ fill: "#52637f", fontSize: 12 }} tickLine={false} />
               <YAxis axisLine={false} tick={{ fill: "#64748b", fontSize: 11 }} tickFormatter={formatCompact} tickLine={false} width={40} />
               <Tooltip content={<MonthTooltip />} cursor={{ fill: "#eef5fc" }} />
-              <Bar dataKey="value" maxBarSize={44} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+              <Bar dataKey="value" maxBarSize={44} radius={[4, 4, 0, 0]} animationBegin={120} animationDuration={850} animationEasing="ease-out">
                 {monthly.map((point, index) => <Cell key={point.label} fill={isPaefi ? scaleColor(point.value, maxMonthly, heatScale) : selectedMonth === null ? chartBar : index === selectedMonth ? chartBarDark : chartBarFaded} />)}
                 <LabelList dataKey="value" position="top" fill="#29436d" fontSize={11} fontWeight={700} stroke="#fff" strokeWidth={3} paintOrder="stroke" formatter={(value: unknown) => value === null || value === undefined ? "" : formatNumber(Number(value))} />
               </Bar>
