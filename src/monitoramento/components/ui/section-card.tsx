@@ -30,7 +30,7 @@ export function SectionCard({
       )}
     >
       {hasHeader ? (
-        <div className="relative z-10 flex flex-col justify-between gap-3 border-b border-blue-100/80 bg-blue-50/28 px-4 py-3.5 sm:flex-row sm:items-start">
+        <div className="relative z-10 flex flex-col justify-between gap-3 border-b border-blue-100/80 bg-blue-50/28 px-4 py-3.5 md:flex-row md:items-start">
           <div className="flex min-w-0 items-start gap-3">
             {icon ? (
               <span className="icon-surface inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-blue-800">

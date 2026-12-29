@@ -43,7 +43,7 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="relative z-10 flex min-w-0 flex-col justify-between gap-4 lg:flex-row lg:items-start">
+      <div className="relative z-10 flex min-w-0 flex-col justify-between gap-4 xl:flex-row xl:items-start">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             {icon ? (
@@ -68,7 +68,7 @@ export function PageHeader({
           ) : null}
         </div>
         {actions ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 xl:shrink-0 xl:justify-end">
             {actions}
           </div>
         ) : null}

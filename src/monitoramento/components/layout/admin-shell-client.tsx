@@ -137,8 +137,8 @@ export function AdminShellClient({
       className="min-h-dvh overflow-x-hidden bg-[radial-gradient(circle_at_18%_0%,rgba(22,123,231,0.10),transparent_34rem),radial-gradient(circle_at_100%_100%,rgba(7,148,85,0.06),transparent_28rem),linear-gradient(135deg,#fbfdff_0%,#f7faff_45%,#edf4fb_100%)] lg:grid"
       style={{
         gridTemplateColumns: collapsed
-          ? "80px minmax(0,1fr)"
-          : "clamp(248px,21vw,280px) minmax(0,1fr)",
+          ? "72px minmax(0,1fr)"
+          : "clamp(236px,18vw,264px) minmax(0,1fr)",
       }}
     >
       <aside className="sticky top-0 hidden h-dvh min-h-0 overflow-hidden border-r border-blue-900/20 bg-[radial-gradient(circle_at_30%_4%,rgba(77,156,241,0.34),transparent_18rem),linear-gradient(180deg,#075ba5_0%,#003d7a_52%,#062a56_100%)] text-white shadow-[18px_0_46px_rgba(0,41,82,0.15)] lg:flex lg:flex-col">
@@ -181,7 +181,7 @@ export function AdminShellClient({
       ) : null}
 
       <div className="monitoramento-shell-main min-w-0 overflow-x-hidden">
-        <header className="sticky top-0 z-30 flex min-h-16 min-w-0 items-center justify-between gap-3 border-b border-blue-100/70 bg-white/84 px-4 shadow-[0_10px_28px_rgba(15,23,42,0.065)] backdrop-blur-xl sm:px-6">
+        <header className="sticky top-0 z-30 flex min-h-16 min-w-0 items-center justify-between gap-3 border-b border-blue-100/70 bg-white/84 px-3 shadow-[0_10px_28px_rgba(15,23,42,0.065)] backdrop-blur-xl sm:px-4 lg:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <button
               aria-label="Abrir menu"
@@ -212,7 +212,7 @@ export function AdminShellClient({
           </div>
         </header>
 
-        <main className="mx-auto min-w-0 w-full max-w-[var(--app-content-max)] px-4 py-5 sm:px-5 sm:py-6 lg:px-6 xl:px-8">
+        <main className="mx-auto min-w-0 w-full max-w-[var(--app-content-max)] px-3 py-4 sm:px-4 sm:py-5 lg:px-5 lg:py-6 xl:px-7">
           {children}
         </main>
         <span className="sr-only">{appName}</span>
