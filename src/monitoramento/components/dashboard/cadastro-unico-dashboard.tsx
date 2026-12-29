@@ -22,13 +22,13 @@ type Summary = {
   lastUpdatedAt: string | null;
   fetchedAt: string;
 };
-type Filters = { year: string; month: string; unit: string; procedure: string; benefit: string };
+type Filters = { year: string; month: string; unit: string; procedure: string; benefit: string; source: "attendance" | "reversals" };
 /** `selected` respeita a competência; `annual` traz o ano inteiro para o gráfico e as comparações. */
 type Loaded = { key: string; selected: Summary; annual: Summary };
 
 export function CadastroUnicoDashboard() {
   const currentYear = new Date().getFullYear();
-  const [filters, setFilters] = useState<Filters>({ year: String(currentYear), month: "all", unit: "all", procedure: "all", benefit: "all" });
+  const [filters, setFilters] = useState<Filters>({ year: String(currentYear), month: "all", unit: "all", procedure: "all", benefit: "all", source: "attendance" });
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [options, setOptions] = useState<{ units: Ranking[]; procedures: Ranking[]; benefits: Ranking[] }>({ units: [], procedures: [], benefits: [] });
   const [refreshing, setRefreshing] = useState(true);
@@ -58,11 +58,7 @@ export function CadastroUnicoDashboard() {
       .then(([selected, annual]) => {
         setLoaded({ key, selected, annual: annual ?? selected });
         const all = annual ?? selected;
-        setOptions((previous) => ({
-          units: mergeRankings(previous.units, all.units),
-          procedures: mergeRankings(previous.procedures, all.procedures),
-          benefits: mergeRankings(previous.benefits, all.benefits),
-        }));
+        setOptions({ units: all.units, procedures: all.procedures, benefits: all.benefits });
         setError(null);
         setRefreshing(false);
       })
@@ -97,25 +93,27 @@ export function CadastroUnicoDashboard() {
     }
   }
 
+  const reversalView = filters.source === "reversals";
   return (
     <div className="@container space-y-4 sm:space-y-5">
       <header className="rounded-[20px] bg-gradient-to-br from-[#082451] via-[#0d3c83] to-[#1767d5] p-5 text-white shadow-[0_18px_45px_rgba(15,58,120,0.2)] sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-200">Cadastro Único · Registro de atendimento</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-200">Cadastro Único · {reversalView ? "Pedidos de reversão" : "Registro de atendimento"}</p>
           <button className="rounded-full bg-white/15 px-3 py-2 hover:bg-white/25" onClick={reload} type="button">
             <span className="flex items-center gap-2 text-xs font-bold"><RefreshCcw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /> Atualizar</span>
           </button>
         </div>
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight @xl:text-4xl">Painel do Cadastro Único</h1>
+        <h1 className="mt-3 text-2xl font-extrabold tracking-tight @xl:text-4xl">{reversalView ? "Pedidos de reversão" : "Painel do Cadastro Único"}</h1>
         <p className="mt-2 text-sm leading-6 text-blue-100">{updated ? `Dados atualizados em ${updated}.` : "Atualização automática a cada minuto."}</p>
       </header>
 
-      <section aria-label="Filtros" className="grid grid-cols-2 gap-3 rounded-[18px] border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)] @4xl:grid-cols-5">
+      <section aria-label="Filtros" className="grid grid-cols-2 gap-3 rounded-[18px] border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)] @4xl:grid-cols-6">
+        <Select label="Base" value={filters.source} onChange={(value) => setFilters((current) => ({ ...current, source: value as Filters["source"], unit: "all", procedure: "all", benefit: "all" }))} options={[["attendance", "Atendimentos"], ["reversals", "Pedidos de reversão"]]} />
         <Select label="Ano" value={filters.year} onChange={setFilter("year")} options={years.map((item) => [item, item])} />
         <Select label="Mês" value={filters.month} onChange={setFilter("month")} options={[["all", "Ano todo"], ...MONTHS.map((label, index) => [String(index + 1), label] as [string, string])]} />
         <Select className="col-span-2 @4xl:col-span-1" label="Unidade" value={filters.unit} onChange={setFilter("unit")} options={[["all", "Todas"], ...options.units.map((item) => [item.label, item.label] as [string, string])]} />
-        <Select label="Procedimento" value={filters.procedure} onChange={setFilter("procedure")} options={[["all", "Todos"], ...options.procedures.map((item) => [item.label, formatProcedureLabel(item.label)] as [string, string])]} />
-        <Select label="Benefício" value={filters.benefit} onChange={setFilter("benefit")} options={[["all", "Todos"], ...options.benefits.map((item) => [item.label, formatBenefitLabel(item.label)] as [string, string])]} />
+        <Select label={reversalView ? "Procedimento" : "Procedimento"} value={filters.procedure} onChange={setFilter("procedure")} options={[["all", "Todos"], ...options.procedures.map((item) => [item.label, reversalView ? "Pedido de reversão" : formatProcedureLabel(item.label)] as [string, string])]} />
+        <Select label={reversalView ? "Situação do pedido" : "Benefício"} value={filters.benefit} onChange={setFilter("benefit")} options={[["all", "Todos"], ...options.benefits.map((item) => [item.label, formatBenefitLabel(item.label)] as [string, string])]} />
       </section>
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{error}</div>}
@@ -148,7 +146,7 @@ export function CadastroUnicoDashboard() {
           </Panel>
 
           <section aria-label="Números principais" className="grid grid-cols-2 gap-3 @4xl:grid-cols-4">
-            <Metric icon={<Users className="h-5 w-5" />} label="Atendimentos" value={formatNumber(view.total)} note={view.periodLabel} />
+            <Metric icon={<Users className="h-5 w-5" />} label={reversalView ? "Pedidos registrados" : "Atendimentos"} value={formatNumber(view.total)} note={view.periodLabel} />
             <Metric icon={<CalendarDays className="h-5 w-5" />} label="Média por mês" value={view.average === null ? "—" : formatNumber(view.average)} note="meses já encerrados do ano" />
             <Metric icon={<User className="h-5 w-5" />} label="De famílias unipessoais" value={formatPercent(view.singlePersonFamilies, view.total)} note={`${formatNumber(view.singlePersonFamilies)} atendimentos`} />
             <Metric icon={<AlertTriangle className="h-5 w-5" />} label="Benefício com pendência" value={formatNumber(view.pending)} note="bloqueado, suspenso ou cancelado" alert={view.pending > 0} />
@@ -179,7 +177,7 @@ export function CadastroUnicoDashboard() {
             {view.partialMonth && <p className="mt-3 text-xs text-muted-foreground">{view.partialMonth} ainda está em andamento (barra mais clara) e não entra na média.</p>}
           </Panel>
 
-          <Panel icon={<ShieldCheck className="h-4 w-4" />} title="Situação do benefício" subtitle="Atendimentos do período, pela situação registrada.">
+          <Panel icon={<ShieldCheck className="h-4 w-4" />} title={reversalView ? "Situação dos pedidos" : "Situação do benefício"} subtitle={reversalView ? "Pedidos do período, pela situação registrada." : "Atendimentos do período, pela situação registrada."}>
             <ul className="grid grid-cols-2 gap-2 @lg:gap-3 @5xl:grid-cols-4">
               {view.benefits.map((row) => {
                 const status = benefitStatus(row.label);
@@ -198,7 +196,7 @@ export function CadastroUnicoDashboard() {
 
           <div className="grid gap-4 @4xl:grid-cols-2">
             <RankingPanel key={`units-${key}`} icon={<Building2 className="h-4 w-4" />} title="Atendimentos por unidade" rows={view.units} total={view.total} />
-            <RankingPanel key={`procedures-${key}`} icon={<ClipboardList className="h-4 w-4" />} title="O que foi feito" rows={view.procedures} total={view.total} />
+            <RankingPanel key={`procedures-${key}`} icon={<ClipboardList className="h-4 w-4" />} title={reversalView ? "Situações dos pedidos" : "O que foi feito"} rows={view.procedures} total={view.total} />
           </div>
         </>
       )}
@@ -260,7 +258,7 @@ function buildView({ selected, annual }: Loaded, filters: Filters) {
 }
 
 async function fetchSummary(filters: Filters, signal: AbortSignal): Promise<Summary> {
-  const params = new URLSearchParams(Object.entries(filters).map(([name, value]) => [name, value === "all" && name !== "month" ? "" : value]));
+  const params = new URLSearchParams(Object.entries(filters).map(([name, value]) => [name === "source" ? "source" : name, name === "source" ? (value === "reversals" ? "reversals" : "attendance") : value === "all" && name !== "month" ? "" : value]));
   const response = await fetch(`/api/monitoramento/cadastro-unico/summary?${params}`, { cache: "no-store", signal });
   const payload = await response.json() as Summary & { ok: boolean };
   if (!response.ok || !payload.ok) throw new Error("Não foi possível carregar os dados. Tente atualizar em instantes.");
@@ -332,11 +330,6 @@ function groupRanking(rows: Ranking[], format: (label: string) => string): Ranki
   const totals = new Map<string, number>();
   for (const row of rows) totals.set(format(row.label), (totals.get(format(row.label)) ?? 0) + row.total);
   return [...totals].map(([label, total]) => ({ label, total })).sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, "pt-BR"));
-}
-
-function mergeRankings(current: Ranking[], incoming: Ranking[]) {
-  const labels = new Set(current.map((item) => item.label));
-  return [...current, ...incoming.filter((item) => !labels.has(item.label))];
 }
 
 function formatNumber(value: number) { return new Intl.NumberFormat("pt-BR").format(value); }
