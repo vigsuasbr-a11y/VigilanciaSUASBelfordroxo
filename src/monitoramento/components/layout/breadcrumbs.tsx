@@ -12,7 +12,9 @@ const LABELS = new Map<string, string>([
   ["grupos", "Grupos"],
   ["indicadores", "Indicadores"],
   ["competencias", "Competências"],
-  ["monitoramento", "Monitoramento"],
+  ["operacional", "Mapa Estatístico"],
+  ["rma", "Dados RMA"],
+  ["cadastro-unico", "Cadastro Único"],
   ["executivo", "Executivo"],
   ["nova", "Nova competência"],
   ["usuarios", "Usuários"],
@@ -50,7 +52,7 @@ export function Breadcrumbs() {
           )}
         </li>
         {parts
-          .filter((part) => part !== "inicio")
+          .filter((part) => part !== "inicio" && part !== "monitoramento")
           .map((part, index, filteredParts) => {
             const originalIndex = parts.indexOf(part);
             const href =
@@ -119,3 +121,4 @@ function humanizeSegment(value: string): string {
     .replace(/[-_]+/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
+

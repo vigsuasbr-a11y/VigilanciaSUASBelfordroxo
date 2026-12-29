@@ -5,11 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  type MouseEvent,
   type RefObject,
   type ReactNode,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -57,37 +55,44 @@ export function AdminShellClient({
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [query, setQuery] = useState("");
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const mobileButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuRef = useRef<HTMLDialogElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setCollapsed(localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true");
+    try {
+      setCollapsed(localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true");
+    } catch {
+      // Armazenamento bloqueado: mantém o menu aberto.
+    }
   }, []);
 
+  // Fecha o menu do celular sempre que a rota muda.
   useEffect(() => {
-    localStorage.setItem(SIDEBAR_STORAGE_KEY, String(collapsed));
-  }, [collapsed]);
+    setMobileOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
-    if (!mobileOpen) {
+    const dialog = mobileMenuRef.current;
+
+    if (!mobileOpen || !dialog) {
       return;
     }
 
     const previousOverflow = document.body.style.overflow;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeMobileMenu();
-      }
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const handleResize = () => {
+      if (desktop.matches) setMobileOpen(false);
     };
 
+    dialog.showModal();
     document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", handleKeyDown);
+    desktop.addEventListener("change", handleResize);
 
     return () => {
       document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
+      desktop.removeEventListener("change", handleResize);
+      dialog.close();
     };
   }, [mobileOpen]);
 
@@ -116,26 +121,15 @@ export function AdminShellClient({
     };
   }, [userMenuOpen]);
 
-  const visibleSections = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
 
-    if (!normalizedQuery) {
-      return sections;
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+    } catch {
+      // Sem armazenamento, a escolha vale só para esta visita.
     }
-
-    return sections
-      .map((section) => ({
-        ...section,
-        items: section.items.filter((item) =>
-          item.label.toLowerCase().includes(normalizedQuery),
-        ),
-      }))
-      .filter((section) => section.items.length > 0);
-  }, [query, sections]);
-
-  function closeMobileMenu() {
-    setMobileOpen(false);
-    window.setTimeout(() => mobileButtonRef.current?.focus(), 0);
   }
 
   return (
@@ -149,48 +143,41 @@ export function AdminShellClient({
     >
       <aside className="sticky top-0 hidden h-dvh min-h-0 overflow-hidden border-r border-blue-900/20 bg-[radial-gradient(circle_at_30%_4%,rgba(77,156,241,0.34),transparent_18rem),linear-gradient(180deg,#075ba5_0%,#003d7a_52%,#062a56_100%)] text-white shadow-[18px_0_46px_rgba(0,41,82,0.15)] lg:flex lg:flex-col">
         <SidebarContent
-          appName={appName}
           appVersion={appVersion}
           collapsed={collapsed}
           environmentLabel={environmentLabel}
-          onCollapse={() => setCollapsed((current) => !current)}
+          onToggle={toggleCollapsed}
           pathname={pathname}
-          query={query}
-          sections={visibleSections}
-          setQuery={setQuery}
-          user={user}
+          sections={sections}
         />
       </aside>
 
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            aria-label="Fechar menu"
-            className="absolute inset-0 bg-slate-950/52 backdrop-blur-[2px]"
-            onClick={closeMobileMenu}
-            type="button"
-          />
-          <aside
-            aria-label="Menu principal"
-            aria-modal="true"
-            className="absolute inset-y-0 left-0 flex w-[min(88vw,320px)] flex-col overflow-hidden bg-[radial-gradient(circle_at_30%_4%,rgba(77,156,241,0.34),transparent_18rem),linear-gradient(180deg,#075ba5_0%,#003d7a_52%,#062a56_100%)] text-white shadow-[24px_0_80px_rgba(15,23,42,0.28)]"
-            role="dialog"
-          >
+        <dialog
+          aria-label="Menu principal"
+          className="fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-[min(88vw,320px)] max-w-none overflow-hidden border-0 bg-[linear-gradient(180deg,#075ba5_0%,#003d7a_52%,#062a56_100%)] p-0 text-white backdrop:bg-slate-950/50 lg:hidden"
+          onCancel={(event) => {
+            event.preventDefault();
+            setMobileOpen(false);
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setMobileOpen(false);
+          }}
+          ref={mobileMenuRef}
+        >
+          <div className="flex h-full flex-col">
             <SidebarContent
-              appName={appName}
               appVersion={appVersion}
               collapsed={false}
               environmentLabel={environmentLabel}
-              onCollapse={closeMobileMenu}
-              pathname={pathname}
-              query={query}
-              sections={visibleSections}
-              setQuery={setQuery}
-              user={user}
               mobile
+              onNavigate={() => setMobileOpen(false)}
+              onToggle={() => setMobileOpen(false)}
+              pathname={pathname}
+              sections={sections}
             />
-          </aside>
-        </div>
+          </div>
+        </dialog>
       ) : null}
 
       <div className="monitoramento-shell-main min-w-0 overflow-x-hidden">
@@ -200,7 +187,6 @@ export function AdminShellClient({
               aria-label="Abrir menu"
               className="icon-surface inline-flex h-10 w-10 items-center justify-center rounded-[12px] text-blue-800 transition hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-primary lg:hidden"
               onClick={() => setMobileOpen(true)}
-              ref={mobileButtonRef}
               type="button"
             >
               <AppIcon name="menu" size="sm" />
@@ -216,18 +202,6 @@ export function AdminShellClient({
           </div>
 
           <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
-            <span className="hidden items-center gap-2 rounded-full border border-emerald-100 bg-[linear-gradient(135deg,#f7fffb,#ecfdf3)] px-3 py-1.5 text-xs font-medium text-emerald-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] md:inline-flex">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(18,183,106,0.14)]" />
-              Sistema online
-            </span>
-            <Link
-              className="icon-surface hidden h-10 w-10 items-center justify-center rounded-[12px] text-blue-800 transition hover:-translate-y-0.5 lg:inline-flex"
-              href="/monitoramento/ajuda"
-              title="Ajuda"
-            >
-              <AppIcon name="help" size="sm" />
-              <span className="sr-only">Ajuda</span>
-            </Link>
             <UserMenu
               open={userMenuOpen}
               setOpen={setUserMenuOpen}
@@ -252,54 +226,59 @@ export function AdminShellClient({
 }
 
 function SidebarContent({
-  appName,
   appVersion,
   collapsed,
   environmentLabel,
   mobile = false,
-  onCollapse,
+  onNavigate,
+  onToggle,
   pathname,
-  query,
   sections,
-  setQuery,
-  user,
 }: {
-  appName: string;
   appVersion: string;
   collapsed: boolean;
   environmentLabel: string | null;
   mobile?: boolean;
-  onCollapse: () => void;
+  onNavigate?: () => void;
+  onToggle: () => void;
   pathname: string;
-  query: string;
   sections: AdminNavSection[];
-  setQuery: (value: string) => void;
-  user: AdminShellClientProps["user"];
 }) {
+  const toggleLabel = mobile
+    ? "Fechar menu"
+    : collapsed
+      ? "Expandir menu"
+      : "Recolher menu";
+
   return (
     <>
-      <div className="relative flex min-h-20 items-center gap-3 border-b border-white/10 px-4">
-        <span
-          className="pointer-events-none absolute inset-x-4 bottom-0 h-px bg-gradient-to-r from-transparent via-white/28 to-transparent"
-          aria-hidden="true"
-        />
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-white/18 bg-white/92 text-blue-700 shadow-[0_14px_30px_rgba(0,20,41,0.2)] backdrop-blur">
-          <AppIcon name="monitoring" size="md" />
-        </div>
+      <div
+        className={cn(
+          "flex min-h-16 items-center gap-3 border-b border-white/10 px-4",
+          collapsed && "justify-center px-0",
+        )}
+      >
         {!collapsed ? (
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-base font-semibold leading-tight">
-              Monitoramento
-            </p>
-            <p className="mt-1 truncate text-xs font-medium text-white/76">
-              Socioassistencial
-            </p>
-          </div>
+          <>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-white text-blue-700">
+              <AppIcon name="monitoring" size="md" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-base font-semibold leading-tight">
+                Monitoramento
+              </p>
+              <p className="truncate text-xs font-medium text-white/75">
+                Socioassistencial
+              </p>
+            </div>
+          </>
         ) : null}
         <button
-          aria-label={mobile ? "Fechar menu" : "Recolher menu"}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] text-white/80 transition duration-200 hover:bg-white/12 hover:text-white active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-white/50"
-          onClick={onCollapse}
+          aria-expanded={mobile ? undefined : !collapsed}
+          aria-label={toggleLabel}
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-white/80 hover:bg-white/12 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/60"
+          onClick={onToggle}
+          title={toggleLabel}
           type="button"
         >
           <AppIcon
@@ -309,88 +288,49 @@ function SidebarContent({
         </button>
       </div>
 
-      {!collapsed ? (
-        <div className="border-b border-white/10 px-4 py-3">
-          <label className="relative block">
-            <span className="sr-only">Buscar no menu</span>
-            <AppIcon
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/55"
-              name="search"
-              size="sm"
-            />
-            <input
-              className="h-10 w-full rounded-[12px] border border-white/12 bg-white/10 pl-9 pr-3 text-sm font-medium text-white outline-none shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] placeholder:text-white/55 hover:border-white/20 focus:border-white/36 focus:bg-white/14 focus:ring-2 focus:ring-white/18"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar tela"
-              type="search"
-              value={query}
-            />
-          </label>
-        </div>
-      ) : null}
-
       <nav
         aria-label="Navegação principal"
         className={cn(
-          "monitoramento-sidebar-scroll min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5",
-          collapsed ? "px-2" : "",
+          "monitoramento-sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4",
+          collapsed && "px-2",
         )}
       >
-        {sections.map((section) => (
-          <section key={section.label}>
+        {sections.map((section, index) => (
+          <section
+            aria-label={section.label}
+            className={cn(
+              index > 0 && "mt-4",
+              collapsed && index > 0 && "mt-2 border-t border-white/15 pt-2",
+            )}
+            key={section.label}
+          >
             {!collapsed ? (
-              <h2 className="px-2 text-xs font-medium uppercase tracking-wide text-white/56">
+              <h2 className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-white/65">
                 {section.label}
               </h2>
             ) : null}
-            <div className="mt-2 space-y-1">
+            <ul className="space-y-0.5">
               {section.items.map((item) => (
-                <SidebarLink
-                  collapsed={collapsed}
-                  item={item}
-                  key={item.href}
-                  pathname={pathname}
-                />
+                <li key={item.href}>
+                  <SidebarLink
+                    collapsed={collapsed}
+                    item={item}
+                    onNavigate={onNavigate}
+                    pathname={pathname}
+                  />
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         ))}
       </nav>
 
-      <div className="border-t border-white/10 p-3">
-        <div
-          className={cn(
-            "rounded-[16px] border border-white/12 bg-white/9 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_14px_30px_rgba(0,20,41,0.14)] backdrop-blur",
-            collapsed ? "flex justify-center p-2" : "",
-          )}
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <Avatar name={user.displayName} src={user.avatarUrl} />
-            {!collapsed ? (
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">
-                  {user.displayName}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-white/70">
-                  {user.roles.join(", ") || "Usuário"}
-                </p>
-              </div>
-            ) : null}
-          </div>
-          {!collapsed ? (
-            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/10 pt-2 text-[11px] font-medium text-white/58">
-              <span>v{appVersion}</span>
-              {environmentLabel ? (
-                <>
-                  <span aria-hidden="true">•</span>
-                  <span>{environmentLabel}</span>
-                </>
-              ) : null}
-              <span className="sr-only">{appName}</span>
-            </div>
-          ) : null}
-        </div>
-      </div>
+      {!collapsed ? (
+        <p className="border-t border-white/10 px-6 py-3 text-xs text-white/60">
+          v{appVersion}
+          {environmentLabel ? ` • ${environmentLabel}` : ""}
+        </p>
+      ) : null}
     </>
   );
 }
@@ -398,10 +338,12 @@ function SidebarContent({
 function SidebarLink({
   collapsed,
   item,
+  onNavigate,
   pathname,
 }: {
   collapsed: boolean;
   item: AdminNavSection["items"][number];
+  onNavigate?: () => void;
   pathname: string;
 }) {
   const active = isActivePath(pathname, item.href);
@@ -409,36 +351,25 @@ function SidebarLink({
   return (
     <Link
       aria-current={active ? "page" : undefined}
+      aria-label={collapsed ? item.label : undefined}
       className={cn(
-        "group relative flex min-h-11 items-center gap-3 rounded-[13px] px-3 text-sm font-medium text-white/84 transition duration-200 ease-out hover:translate-x-0.5 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/45",
+        "relative flex min-h-11 items-center gap-3 rounded-[12px] px-3 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-amber-300",
         active
-          ? "bg-[linear-gradient(90deg,rgba(77,156,241,0.95),rgba(0,82,163,0.92))] text-white shadow-[0_14px_28px_rgba(0,20,41,0.2),inset_0_1px_0_rgba(255,255,255,0.18)]"
-          : "",
-        collapsed ? "justify-center px-0" : "",
+          ? "bg-white font-semibold text-blue-900"
+          : "text-white/85 hover:bg-white/10 hover:text-white",
+        collapsed && "justify-center px-0",
       )}
       href={item.href}
+      onClick={onNavigate}
       title={collapsed ? item.label : undefined}
     >
       {active ? (
         <span
-          className="absolute left-0 h-7 w-1 rounded-r-full bg-amber-300 shadow-[0_0_14px_rgba(252,211,77,0.88)]"
           aria-hidden="true"
+          className="absolute left-0 h-6 w-1 rounded-r-full bg-amber-400"
         />
       ) : null}
-      <span
-        className={cn(
-          "inline-flex h-8 w-8 items-center justify-center rounded-[11px] transition duration-200",
-          active
-            ? "bg-white/16 text-white"
-            : "bg-white/0 text-white/82 group-hover:bg-white/12 group-hover:text-white",
-        )}
-      >
-        <AppIcon
-          className="transition duration-200 group-hover:scale-105"
-          name={item.icon}
-          size="sm"
-        />
-      </span>
+      <AppIcon name={item.icon} size="md" />
       {!collapsed ? <span className="truncate">{item.label}</span> : null}
     </Link>
   );
@@ -498,15 +429,8 @@ function UserMenu({
             ) : null}
           </div>
           <div className="p-2">
-            <MenuLink href="/monitoramento/ajuda" icon="help" onClick={() => setOpen(false)}>
-              Ajuda
-            </MenuLink>
-            <MenuLink href="/monitoramento/sobre" icon="about" onClick={() => setOpen(false)}>
-              Sobre o sistema
-            </MenuLink>
             <form
               action={signOutAction}
-              className="mt-2 border-t border-blue-100 pt-2"
             >
               <button
                 className="flex min-h-11 w-full items-center gap-2 rounded-[12px] px-3.5 py-2 text-sm font-medium text-red-700 transition duration-200 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500"
@@ -521,30 +445,6 @@ function UserMenu({
         </div>
       ) : null}
     </div>
-  );
-}
-
-function MenuLink({
-  children,
-  href,
-  icon,
-  onClick,
-}: {
-  children: ReactNode;
-  href: Route;
-  icon: AppIconName;
-  onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
-}) {
-  return (
-    <Link
-      className="flex min-h-11 items-center gap-2 rounded-[12px] px-3.5 py-2 text-sm font-medium text-blue-900 transition duration-200 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-primary"
-      href={href}
-      onClick={onClick}
-      role="menuitem"
-    >
-      <AppIcon name={icon} size="sm" />
-      {children}
-    </Link>
   );
 }
 
@@ -584,3 +484,4 @@ function isActivePath(pathname: string, href: string) {
 
   return pathname === href || pathname.startsWith(`${href}/`);
 }
+

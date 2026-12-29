@@ -60,7 +60,7 @@ const navSections: ServerNavSection[] = [
       },
       {
         href: "/monitoramento/cadastro-unico" as Route,
-        icon: "users",
+        icon: "registry",
         label: "Cadastro Único",
         permissions: ["dashboard.view"],
       },
@@ -182,3 +182,4 @@ function environmentLabel(value: string | undefined): string | null {
 
   return value;
 }
+

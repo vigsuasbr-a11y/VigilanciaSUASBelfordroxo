@@ -15,6 +15,7 @@ import {
   CircleCheck,
   CircleDashed,
   CircleHelp,
+  ContactRound,
   ClipboardCheck,
   ClipboardList,
   Clock3,
@@ -100,6 +101,7 @@ const iconMap = {
   profile: UserRound,
   publish: BadgeCheck,
   refresh: RefreshCcw,
+  registry: ContactRound,
   review: ClipboardCheck,
   search: Search,
   security: ShieldCheck,
@@ -155,3 +157,4 @@ export function AppIcon({
     />
   );
 }
+
