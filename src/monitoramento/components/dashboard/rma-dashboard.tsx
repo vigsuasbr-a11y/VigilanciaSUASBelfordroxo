@@ -13,7 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { useMemo, useState, type ReactNode } from "react";
-import { ChartColumn, LayoutGrid, Trophy } from "lucide-react";
+import { ChartColumn, Copy, LayoutGrid, Lightbulb, Trophy } from "lucide-react";
 import Link from "next/link";
 
 import type { ExecutiveDashboardData } from "@/monitoramento/services/executive-dashboard";
@@ -145,6 +145,36 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   const maxRank = Math.max(1, ...ranking.map((row) => row.total));
   const maxMonthly = Math.max(1, ...monthly.map((point) => point.value ?? 0));
   const toggleUnit = (id: string) => setUnitId((current) => current === id ? "all" : id);
+  const topUnit = ranking[0] ?? null;
+  const summaryPeriod = selectedMonth === null ? `em ${year}` : `em ${periodLabel}`;
+  const summaryLines = [
+    isFamilyFollowUp
+      ? familyFollowUpPoint
+        ? `O último valor informado foi ${formatNumber(familyFollowUpPoint.value ?? 0)} em ${familyFollowUpPoint.label}/${year}.`
+        : "Ainda não há valor informado para este indicador."
+      : total > 0
+        ? `Foram ${formatNumber(total)} registros ${summaryPeriod}.`
+        : "Ainda não há registros publicados para o período selecionado.",
+    peak
+      ? `O maior movimento ocorreu em ${peak.label}, com ${formatNumber(peak.value ?? 0)} registros.`
+      : "Não foi possível identificar o mês de maior movimento.",
+    topUnit && topUnit.total > 0
+      ? `${topUnit.name} apresentou o maior volume no período, com ${formatNumber(topUnit.total)} registros.`
+      : "Nenhuma unidade possui dados suficientes para comparação.",
+    `Há dados publicados para ${reportingUnits} de ${activeUnit ? 1 : series.length} ${unitNoun}.`,
+  ];
+  const summaryText = `Em resumo — ${year}\n${summaryLines.join("\n")}`;
+  const [summaryCopied, setSummaryCopied] = useState(false);
+
+  async function copySummary() {
+    try {
+      await navigator.clipboard.writeText(summaryText);
+      setSummaryCopied(true);
+      window.setTimeout(() => setSummaryCopied(false), 1800);
+    } catch {
+      setSummaryCopied(false);
+    }
+  }
 
   return (
     <PageContainer wide className="@container space-y-4 sm:space-y-5">
@@ -173,6 +203,35 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
           <FilterSelect label="Competência" value={month} onChange={setMonth} options={[{ value: "all", label: "Todos" }, ...MONTHS.map((label, index) => ({ value: String(index + 1), label }))]} />
           <FilterSelect className="order-last col-span-2 @4xl:order-none @4xl:col-span-1" label="Unidade em destaque" value={unitId} onChange={setUnitId} options={[{ value: "all", label: "Todas" }, ...visibleUnits.map((unit) => ({ value: unit.id, label: unit.name }))]} />
         </div>
+      </section>
+
+      <section aria-labelledby="rma-summary-title" className="rounded-[18px] border border-blue-200 bg-[linear-gradient(135deg,#f7fbff_0%,#eef6ff_100%)] p-4 shadow-[var(--shadow-card)] sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+              <Lightbulb className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="rma-summary-title" className="font-bold text-blue-950">Em resumo — {year}</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">O principal, em poucas frases.</p>
+            </div>
+          </div>
+          <button
+            className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 shadow-sm transition hover:border-blue-400 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-300"
+            onClick={copySummary}
+            type="button"
+          >
+            <Copy className="h-4 w-4" />
+            {summaryCopied ? "Copiado" : "Copiar resumo"}
+          </button>
+        </div>
+        <ul className="mt-4 grid gap-2 md:grid-cols-2" aria-live="polite">
+          {summaryLines.map((line, index) => (
+            <li className="rounded-xl border border-blue-100 bg-white/80 px-3 py-2.5 text-sm leading-6 text-blue-950" key={`${index}-${line}`}>
+              {line}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section aria-label="Resumo" className="grid grid-cols-2 gap-3 @5xl:grid-cols-4 [&_.icon-surface]:hidden @3xl:[&_.icon-surface]:inline-flex">
