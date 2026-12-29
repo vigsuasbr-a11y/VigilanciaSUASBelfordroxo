@@ -31,6 +31,9 @@ export async function GET(request: Request) {
   const unit = normalizeFilter(url.searchParams.get("unit"));
   const procedure = normalizeFilter(url.searchParams.get("procedure"));
   const benefit = normalizeFilter(url.searchParams.get("benefit"));
+  const source = url.searchParams.get("source") === "reversals"
+    ? "google_sheets_cadastro_unico_reversoes"
+    : "google_sheets_cadastro_unico";
 
   const startDate = month
     ? new Date(Date.UTC(year, month - 1, 1)).toISOString()
@@ -50,6 +53,7 @@ export async function GET(request: Request) {
     let query = admin
       .from("cadastro_unico_records")
       .select("attended_at, unit_name, procedure_code, benefit_status, single_person_family, updated_at")
+      .eq("source_system", source)
       .gte("attended_at", startDate)
       .lt("attended_at", endDate)
       .order("attended_at", { ascending: true })
