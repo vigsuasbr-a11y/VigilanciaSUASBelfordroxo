@@ -93,12 +93,6 @@ const navSections: ServerNavSection[] = [
     label: "Suporte",
     items: [
       {
-        href: "/monitoramento/diagnostico",
-        icon: "diagnostics",
-        label: "Diagnóstico",
-        permissions: ["dashboard.view"],
-      },
-      {
         href: "/monitoramento/ajuda" as Route,
         icon: "help",
         label: "Ajuda",

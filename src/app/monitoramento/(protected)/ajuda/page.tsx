@@ -240,13 +240,6 @@ const pageGuides: PageGuide[] = [
       "É o diário de bordo. Ajuda a saber quem fez uma ação importante e quando ela aconteceu.",
     icon: LockKeyhole,
   },
-  {
-    title: "Diagnóstico",
-    href: "/monitoramento/diagnostico",
-    description:
-      "Mostra se o ambiente está configurado corretamente para login, permissões e serviços internos.",
-    icon: FileSearch,
-  },
 ];
 
 const firstSteps: HelpCard[] = [

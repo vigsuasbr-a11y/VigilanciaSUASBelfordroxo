@@ -41,6 +41,25 @@ export default function AboutPage() {
           ))}
         </ul>
       </SectionCard>
+
+      <SectionCard
+        description="Idealização e desenvolvimento do sistema de monitoramento."
+        icon="about"
+        title="Autoria do sistema"
+      >
+        <div className="rounded-[var(--radius-lg)] border border-blue-100 bg-blue-50/45 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+            Criado por
+          </p>
+          <p className="mt-1 text-xl font-semibold text-blue-950">
+            Alessandro Araújo
+          </p>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Sistema de Monitoramento Socioassistencial da SEMASC de Belford
+            Roxo.
+          </p>
+        </div>
+      </SectionCard>
     </PageContainer>
   );
 }
