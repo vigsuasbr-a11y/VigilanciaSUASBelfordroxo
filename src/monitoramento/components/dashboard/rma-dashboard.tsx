@@ -36,6 +36,8 @@ type Network = "all" | "cras" | "creas" | "centro_pop";
 /** `null` = nenhuma informação publicada (diferente de zero). */
 type MonthValue = number | null;
 type Series = { id: string; name: string; points: MonthValue[] };
+type ServiceComparison = { label: string; code: Network; value: number; tone: "blue" | "red" | "amber" | "slate" };
+type PressureRow = { name: string; flow: number; families: number; ratio: number };
 
 function indicatorNetwork(code: string): Network {
   if (code.includes("centro_pop")) return "centro_pop";
@@ -145,6 +147,67 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   const maxRank = Math.max(1, ...ranking.map((row) => row.total));
   const maxMonthly = Math.max(1, ...monthly.map((point) => point.value ?? 0));
   const toggleUnit = (id: string) => setUnitId((current) => current === id ? "all" : id);
+
+  const pointsByIndicator = useMemo(() => {
+    const result = new Map<string, Map<string, MonthValue[]>>();
+    for (const indicator of rmaIndicators) {
+      result.set(indicator.id, new Map(visibleUnits.map((unit) => [unit.id, Array<MonthValue>(12).fill(null)])));
+    }
+    for (const snapshot of data.snapshots) {
+      if (
+        snapshot.formVersionId !== rmaForm?.id
+        || snapshot.snapshotKind !== "indicator_value"
+        || snapshot.valueStatus !== "informed"
+        || snapshot.numericValue === null
+        || snapshot.referenceYear !== Number(year)
+        || !snapshot.indicatorId
+      ) continue;
+      const unitPoints = result.get(snapshot.indicatorId)?.get(snapshot.unitId);
+      if (unitPoints) unitPoints[snapshot.referenceMonth - 1] = (unitPoints[snapshot.referenceMonth - 1] ?? 0) + snapshot.numericValue;
+    }
+    return result;
+  }, [data.snapshots, rmaForm?.id, rmaIndicators, visibleUnits, year]);
+
+  const serviceComparison = useMemo<ServiceComparison[]>(() => {
+    const definitions: Array<[Network, string, ServiceComparison["tone"]]> = [
+      ["cras", "CRAS", "blue"],
+      ["creas", "CREAS", "red"],
+      ["centro_pop", "Centro POP", "amber"],
+    ];
+    return definitions.map(([code, label, tone]) => {
+      const indicators = rmaIndicators.filter((indicator) => indicatorNetwork(indicator.code) === code);
+      const values = indicators.flatMap((indicator) => Array.from(pointsByIndicator.get(indicator.id)?.values() ?? []).flatMap((points) =>
+        selectedMonth === null ? points.filter((value): value is number => value !== null) : [points[selectedMonth] ?? null].filter((value): value is number => value !== null),
+      ));
+      return { code, label, tone, value: values.reduce((sum, value) => sum + value, 0) };
+    }).filter((item) => item.value > 0);
+  }, [pointsByIndicator, rmaIndicators, selectedMonth]);
+
+  const pressureRows = useMemo<PressureRow[]>(() => {
+    const attendanceCode = effectiveServiceType === "cras" ? "rma_2026_atendimentos_cras" : effectiveServiceType === "creas" ? "rma_2026_atendimentos_creas" : null;
+    const familyCode = effectiveServiceType === "cras" ? "rma_2026_familias_paif" : effectiveServiceType === "creas" ? "rma_2026_familias_paefi" : null;
+    const attendance = rmaIndicators.find((indicator) => indicator.code === attendanceCode);
+    const family = rmaIndicators.find((indicator) => indicator.code === familyCode);
+    if (!attendance || !family) return [];
+
+    return visibleUnits
+      .filter((unit) => unit.unitType === effectiveServiceType)
+      .map((unit) => {
+        const flow = pointsByIndicator.get(attendance.id)?.get(unit.id) ?? [];
+        const families = pointsByIndicator.get(family.id)?.get(unit.id) ?? [];
+        const monthIndex = selectedMonth ?? latestCommonMonth(flow, families);
+        const flowValue = monthIndex < 0 ? 0 : flow[monthIndex] ?? 0;
+        const familyValue = monthIndex < 0 ? 0 : families[monthIndex] ?? 0;
+        return { name: unit.name, flow: flowValue, families: familyValue, ratio: familyValue > 0 ? flowValue / familyValue : 0 };
+      })
+      .filter((row) => row.flow > 0 || row.families > 0)
+      .sort((a, b) => b.ratio - a.ratio);
+  }, [effectiveServiceType, pointsByIndicator, rmaIndicators, selectedMonth, visibleUnits]);
+
+  const recentMonths = monthly.filter((point): point is typeof point & { value: number } => point.value !== null).slice(-2);
+  const recentChange = recentMonths.length === 2 && recentMonths[0].value > 0
+    ? ((recentMonths[1].value - recentMonths[0].value) / recentMonths[0].value) * 100
+    : null;
   const topUnit = ranking[0] ?? null;
   const summaryPeriod = selectedMonth === null ? `em ${year}` : `em ${periodLabel}`;
   const summaryLines = [
@@ -239,6 +302,73 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
         <MetricCard icon="executive" label={selectedMonth === null ? "Média mensal" : "Média do mês"} value={average === null ? "—" : formatNumber(average)} description={selectedMonth === null ? `${period.length} meses com dados` : undefined} />
         <MetricCard icon="indicators" label="Maior mês do ano" value={peak ? formatNumber(peak.value ?? 0) : "—"} description={peak ? `${peak.label}/${year}` : undefined} />
         <MetricCard icon="units" label="Unidades com dados" value={`${reportingUnits} de ${activeUnit ? 1 : series.length}`} description={activeUnit?.name ?? networkLabel} />
+      </section>
+
+      <section aria-label="Leitura da Vigilância" className="grid gap-3 @5xl:grid-cols-[1.25fr_1fr]">
+        <Panel icon={<Lightbulb className="h-4 w-4" />} title="Leitura da Vigilância" subtitle="Indicadores derivados para apoiar a análise da gestão.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <InsightCard
+              label="Tendência recente"
+              value={recentChange === null ? "Sem comparação" : `${recentChange >= 0 ? "+" : ""}${recentChange.toFixed(1).replace(".", ",")}%`}
+              description={recentMonths.length === 2 ? `${recentMonths[0].label} → ${recentMonths[1].label}` : "Aguardando dois meses publicados"}
+              tone={recentChange !== null && recentChange < 0 ? "green" : "blue"}
+            />
+            <InsightCard
+              label="Prioridade de análise"
+              value={topUnit?.name ?? "Sem dados"}
+              description={topUnit ? `${formatNumber(topUnit.total)} no período · maior volume` : "Nenhuma unidade comparável"}
+              tone="amber"
+            />
+          </div>
+          <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/45 p-3 text-sm leading-6 text-blue-950">
+            <span className="font-bold">Leitura sugerida: </span>
+            {recentChange === null
+              ? "a Vigilância precisa de pelo menos dois meses publicados para avaliar a tendência."
+              : recentChange >= 0
+                ? `a demanda cresceu ${Math.abs(recentChange).toFixed(1).replace(".", ",")}% no último intervalo comparável; vale verificar se há mudança territorial ou aumento de procura.`
+                : `a demanda caiu ${Math.abs(recentChange).toFixed(1).replace(".", ",")}% no último intervalo comparável; confirme se a queda é real ou se existe subregistro.`}
+          </div>
+        </Panel>
+
+        <Panel icon={<LayoutGrid className="h-4 w-4" />} title="Comparação entre serviços" subtitle="Volume agregado dos serviços publicados no período.">
+          <div className="space-y-3">
+            {serviceComparison.length === 0 ? <Empty /> : serviceComparison.map((item) => {
+              const maximum = Math.max(1, ...serviceComparison.map((row) => row.value));
+              const color = item.tone === "red" ? "#dc2626" : item.tone === "amber" ? "#d97706" : item.tone === "slate" ? "#64748b" : "#2a78d6";
+              return (
+                <div key={item.code}>
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="font-semibold text-blue-950">{item.label}</span>
+                    <span className="font-bold tabular-nums text-blue-950">{formatNumber(item.value)}</span>
+                  </div>
+                  <div className="mt-1.5 h-2 rounded-full bg-slate-100">
+                    <span className="block h-full rounded-full transition-[width] duration-700 ease-out" style={{ backgroundColor: color, width: `${(item.value / maximum) * 100}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+
+        {pressureRows.length > 0 ? (
+          <Panel icon={<Trophy className="h-4 w-4" />} title={`Pressão sobre ${effectiveServiceType === "cras" ? "o CRAS" : "o CREAS"}`} subtitle="Atendimentos registrados por família em acompanhamento no último mês comum disponível.">
+            <div className="monitoramento-table-scroll">
+              <table className="w-full min-w-[520px] text-sm">
+                <thead className="border-b border-blue-100 text-left text-xs uppercase text-muted-foreground">
+                  <tr><th className="px-2 py-2">Unidade</th><th className="px-2 py-2 text-right">Atendimentos</th><th className="px-2 py-2 text-right">Famílias</th><th className="px-2 py-2 text-right">Pressão</th></tr>
+                </thead>
+                <tbody>{pressureRows.slice(0, 8).map((row) => <tr className="border-b border-blue-50 last:border-0" key={row.name}><th className="px-2 py-2.5 text-left font-semibold text-blue-950">{row.name}</th><td className="px-2 py-2.5 text-right tabular-nums">{formatNumber(row.flow)}</td><td className="px-2 py-2.5 text-right tabular-nums">{formatNumber(row.families)}</td><td className="px-2 py-2.5 text-right font-bold tabular-nums text-blue-800">{row.ratio.toFixed(1).replace(".", ",")}x</td></tr>)}</tbody>
+              </table>
+            </div>
+          </Panel>
+        ) : null}
+
+        <Panel icon={<Trophy className="h-4 w-4" />} title="Prioridades para análise" subtitle="Unidades que concentram maior volume no recorte selecionado.">
+          <ol className="space-y-2">
+            {ranking.slice(0, 5).map((row, index) => <li className="flex items-center gap-3 rounded-xl border border-blue-100 bg-white px-3 py-2.5" key={row.id}><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-extrabold text-blue-700">{index + 1}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold text-blue-950">{row.name}</span><span className="text-sm font-bold tabular-nums text-blue-900">{formatNumber(row.total)}</span></li>)}
+            {ranking.length === 0 ? <li className="text-sm text-muted-foreground">Nenhuma unidade encontrada para análise.</li> : null}
+          </ol>
+        </Panel>
       </section>
 
       <Panel icon={<ChartColumn className="h-4 w-4" />} title="Evolução mensal" subtitle={`${activeUnit?.name ?? `Soma de todos os ${unitNoun}`}. A linha tracejada é a média mensal do ano.`}>
@@ -428,9 +558,32 @@ function Panel({ icon, title, subtitle, action, children }: { icon: ReactNode; t
   );
 }
 
+function InsightCard({ label, value, description, tone }: { label: string; value: string; description: string; tone: "blue" | "green" | "amber" }) {
+  const styles = {
+    blue: "border-blue-100 bg-blue-50/45 text-blue-800",
+    green: "border-emerald-100 bg-emerald-50/55 text-emerald-800",
+    amber: "border-amber-100 bg-amber-50/65 text-amber-800",
+  }[tone];
+
+  return (
+    <div className={cn("min-w-0 rounded-xl border p-3", styles)}>
+      <p className="text-xs font-semibold uppercase tracking-wide opacity-75">{label}</p>
+      <p className="mt-1 truncate text-lg font-extrabold">{value}</p>
+      <p className="mt-1 truncate text-xs text-slate-600">{description}</p>
+    </div>
+  );
+}
+
 function Empty() {
   return <p className="py-10 text-center text-sm text-muted-foreground">Nenhuma unidade encontrada para esta rede.</p>;
 }
 
 function formatNumber(value: number) { return new Intl.NumberFormat("pt-BR").format(value); }
 function formatCompact(value: number) { return value < 10000 ? formatNumber(value) : new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(value); }
+
+function latestCommonMonth(first: MonthValue[], second: MonthValue[]): number {
+  for (let index = Math.min(first.length, second.length) - 1; index >= 0; index -= 1) {
+    if (first[index] !== null && second[index] !== null) return index;
+  }
+  return -1;
+}
