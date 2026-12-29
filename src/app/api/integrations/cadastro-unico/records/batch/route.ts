@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const recordSchema = z.object({
   source_id: z.string().trim().min(16).max(128),
-  source_system: z.literal("google_sheets_cadastro_unico"),
+  source_system: z.enum(["google_sheets_cadastro_unico", "google_sheets_cadastro_unico_reversoes"]),
   source_row: z.number().int().positive().nullable().optional(),
   source_updated_at: z.string().datetime().nullable().optional(),
   attended_at: z.string().datetime(),
