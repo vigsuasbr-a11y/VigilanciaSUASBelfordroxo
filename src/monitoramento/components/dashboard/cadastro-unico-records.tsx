@@ -1,0 +1,91 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ChevronLeft, ChevronRight, ClipboardCheck, Database, RefreshCcw, ShieldCheck } from "lucide-react";
+
+type RecordRow = {
+  id: string;
+  attended_at: string;
+  source_system: string;
+  source_row: number | null;
+  unit_name: string;
+  procedure_code: string;
+  benefit_status: string;
+  single_person_family: boolean | null;
+  updated_at: string;
+  source: string;
+  quality: string[];
+};
+
+const MONTHS = ["Todos", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const PROCEDURES = [["all", "Todos"], ["atualizacao", "Atualização"], ["informacao", "Informação"], ["primeiro_cadastro", "1º Cadastro"], ["exclusao", "Exclusão"], ["pedido_reversao", "Pedido de reversão"]];
+const STATUS = [["all", "Todas"], ["liberado", "Liberado"], ["bloqueado", "Bloqueado"], ["suspenso", "Suspenso"], ["cancelado", "Cancelado"], ["familia_nao_beneficiaria", "Família não beneficiária"], ["sem_informacao", "Sem informação"]];
+
+export function CadastroUnicoRecords() {
+  const year = String(new Date().getFullYear());
+  const [source, setSource] = useState<"attendance" | "reversals">("attendance");
+  const [filters, setFilters] = useState({ year, month: "0", unit: "all", procedure: "all", status: "all" });
+  const [page, setPage] = useState(1);
+  const [rows, setRows] = useState<RecordRow[]>([]);
+  const [allUnits, setAllUnits] = useState<string[]>([]);
+  const [total, setTotal] = useState(0);
+  const [pages, setPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ source, page: String(page), year: filters.year });
+    if (filters.month !== "0") params.set("month", filters.month);
+    if (filters.unit !== "all") params.set("unit", filters.unit);
+    if (filters.procedure !== "all") params.set("procedure", filters.procedure);
+    if (filters.status !== "all") params.set("status", filters.status);
+    setLoading(true);
+    fetch(`/api/monitoramento/cadastro-unico/records?${params}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) throw new Error("Não foi possível carregar os registros.");
+        setRows(payload.records);
+        setAllUnits(payload.units ?? []);
+        setTotal(payload.total);
+        setPages(payload.pages);
+        setError(null);
+      })
+      .catch((reason) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Não foi possível carregar os registros."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [source, filters, page, tick]);
+
+  const units = useMemo(() => [...allUnits].sort((a, b) => a.localeCompare(b, "pt-BR")), [allUnits]);
+  const setFilter = (name: keyof typeof filters, value: string) => { setPage(1); setFilters((current) => ({ ...current, [name]: value })); };
+  const title = source === "reversals" ? "Pedidos de reversão" : "Registro de atendimento";
+
+  return <div className="@container space-y-4 sm:space-y-5">
+    <header className="rounded-[20px] bg-gradient-to-br from-[#082451] via-[#0d3c83] to-[#1767d5] p-5 text-white shadow-[0_18px_45px_rgba(15,58,120,0.2)] sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-200">Cadastro Único · conferência integrada</p><button type="button" onClick={() => setTick((value) => value + 1)} className="rounded-full bg-white/15 px-3 py-2 hover:bg-white/25"><span className="flex items-center gap-2 text-xs font-bold"><RefreshCcw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Atualizar</span></button></div>
+      <h1 className="mt-3 text-2xl font-extrabold tracking-tight @xl:text-4xl">Central de Registros</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-blue-100">Confira os lançamentos do Registro de atendimento e dos Pedidos de reversão em um só lugar.</p>
+    </header>
+
+    <section className="grid gap-3 rounded-[18px] border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)] @3xl:grid-cols-6">
+      <label className="@3xl:col-span-2"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Base</span><div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1"><button type="button" onClick={() => { setSource("attendance"); setPage(1); }} className={`rounded-lg px-3 py-2 text-sm font-semibold ${source === "attendance" ? "bg-white text-blue-800 shadow-sm" : "text-slate-600"}`}>Atendimentos</button><button type="button" onClick={() => { setSource("reversals"); setPage(1); }} className={`rounded-lg px-3 py-2 text-sm font-semibold ${source === "reversals" ? "bg-white text-blue-800 shadow-sm" : "text-slate-600"}`}>Reversões</button></div></label>
+      <Field label="Ano"><select value={filters.year} onChange={(event) => setFilter("year", event.target.value)}><option>{year}</option></select></Field>
+      <Field label="Mês"><select value={filters.month} onChange={(event) => setFilter("month", event.target.value)}>{MONTHS.map((month, index) => <option key={month} value={String(index)}>{month}</option>)}</select></Field>
+      <Field label="Procedimento"><select value={filters.procedure} onChange={(event) => setFilter("procedure", event.target.value)}>{PROCEDURES.filter(([value]) => source === "reversals" ? value === "all" || value === "pedido_reversao" : value !== "pedido_reversao").map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+      <Field label="Situação"><select value={filters.status} onChange={(event) => setFilter("status", event.target.value)}>{STATUS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+      <Field className="@3xl:col-span-2" label="Unidade"><select value={filters.unit} onChange={(event) => setFilter("unit", event.target.value)}><option value="all">Todas as unidades</option>{units.map((unit) => <option key={unit}>{unit}</option>)}</select></Field>
+    </section>
+
+    <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-4"><Stat icon={<Database className="h-5 w-5" />} label="Registros encontrados" value={formatNumber(total)} note={title} /><Stat icon={<ClipboardCheck className="h-5 w-5" />} label="Página atual" value={`${page} de ${pages}`} note="50 registros por página" /><Stat icon={<ShieldCheck className="h-5 w-5" />} label="Fonte oficial" value="Google Sheets" note="sincronização automática" /><Stat icon={<AlertTriangle className="h-5 w-5" />} label="Modo de consulta" value="Protegido" note="sem CPF, NIS ou nome pessoal" /></section>
+
+    {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{error}</div>}
+    <section className="overflow-hidden rounded-[18px] border border-blue-100 bg-white shadow-[var(--shadow-card)]"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 p-4"><div><h2 className="font-bold text-blue-950">{title}</h2><p className="mt-1 text-sm text-muted-foreground">Registros mais recentes primeiro. A linha de origem facilita a conferência na planilha.</p></div><span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800">{loading ? "Atualizando…" : `${formatNumber(total)} registros`}</span></div><div className="overflow-x-auto"><table className="min-w-[850px] w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Data e hora</th><th className="px-4 py-3">Origem</th><th className="px-4 py-3">Unidade</th><th className="px-4 py-3">Procedimento</th><th className="px-4 py-3">Situação</th><th className="px-4 py-3">Linha</th><th className="px-4 py-3">Conferência</th></tr></thead><tbody className="divide-y divide-blue-50">{rows.map((row) => <tr key={row.id} className="hover:bg-blue-50/50"><td className="whitespace-nowrap px-4 py-3 font-medium text-blue-950">{formatDate(row.attended_at)}</td><td className="px-4 py-3 text-slate-600">{row.source}</td><td className="px-4 py-3 font-semibold text-blue-950">{row.unit_name || "Não informado"}</td><td className="px-4 py-3">{labelProcedure(row.procedure_code)}</td><td className="px-4 py-3">{labelStatus(row.benefit_status)}</td><td className="px-4 py-3 tabular-nums text-slate-600">{row.source_row ?? "—"}</td><td className="px-4 py-3">{row.quality.length ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800"><AlertTriangle className="h-3.5 w-3.5" />{row.quality.join(", ")}</span> : <span className="text-xs font-semibold text-emerald-700">OK</span>}</td></tr>)}{!loading && !rows.length && <tr><td className="px-4 py-12 text-center text-muted-foreground" colSpan={7}>Nenhum registro encontrado com os filtros escolhidos.</td></tr>}</tbody></table></div><div className="flex items-center justify-between gap-3 border-t border-blue-100 p-4"><p className="text-xs text-muted-foreground">Exibindo até 50 registros por página.</p><div className="flex gap-2"><button type="button" disabled={page <= 1 || loading} onClick={() => setPage((value) => value - 1)} className="rounded-lg border border-blue-100 px-3 py-2 text-sm font-semibold text-blue-800 disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button><button type="button" disabled={page >= pages || loading} onClick={() => setPage((value) => value + 1)} className="rounded-lg border border-blue-100 px-3 py-2 text-sm font-semibold text-blue-800 disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button></div></div></section>
+  </div>;
+}
+
+function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) { return <label className={`block min-w-0 ${className}`}><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>{children}</label>; }
+function Stat({ icon, label, value, note }: { icon: React.ReactNode; label: string; value: string; note: string }) { return <article className="min-w-0 rounded-2xl border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)]"><span className="text-blue-700">{icon}</span><p className="mt-2 text-sm font-semibold text-slate-600">{label}</p><p className="mt-1 truncate text-2xl font-extrabold text-blue-950">{value}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></article>; }
+function formatNumber(value: number) { return new Intl.NumberFormat("pt-BR").format(value); }
+function formatDate(value: string) { return new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); }
+function labelProcedure(value: string) { const label = ({ atualizacao: "Atualização", informacao: "Informação", primeiro_cadastro: "1º Cadastro", exclusao: "Exclusão", pedido_reversao: "Pedido de reversão" } as Record<string, string>)[value] ?? value; return label || "Não informado"; }
+function labelStatus(value: string) { const label = ({ liberado: "Liberado", bloqueado: "Bloqueado", suspenso: "Suspenso", cancelado: "Cancelado", familia_nao_beneficiaria: "Família não beneficiária", sem_informacao: "Sem informação", somente_solicitacao_reversao: "Solicitação de reversão" } as Record<string, string>)[value] ?? value; return label || "Sem informação"; }
