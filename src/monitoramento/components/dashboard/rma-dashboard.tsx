@@ -184,7 +184,7 @@ export function RmaDashboard({ data }: { data: ExecutiveDashboardData }) {
   }, [pointsByIndicator, rmaIndicators, selectedMonth]);
 
   const pressureRows = useMemo<PressureRow[]>(() => {
-    const attendanceCode = effectiveServiceType === "cras" ? "rma_2026_atendimentos_cras" : effectiveServiceType === "creas" ? "rma_2026_atendimentos_creas" : null;
+    const attendanceCode = effectiveServiceType === "cras" ? "rma_2026_quantidade_atendimentos_cras" : effectiveServiceType === "creas" ? "rma_2026_quantidade_atendimentos_creas" : null;
     const familyCode = effectiveServiceType === "cras" ? "rma_2026_familias_paif" : effectiveServiceType === "creas" ? "rma_2026_familias_paefi" : null;
     const attendance = rmaIndicators.find((indicator) => indicator.code === attendanceCode);
     const family = rmaIndicators.find((indicator) => indicator.code === familyCode);

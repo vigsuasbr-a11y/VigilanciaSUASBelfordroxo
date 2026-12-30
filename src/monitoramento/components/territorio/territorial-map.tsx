@@ -220,11 +220,15 @@ function getSelectedMetrics(unit: TerritorialUnit, data: ExecutiveDashboardData)
   const indicators = data.indicators.filter((indicator) => indicator.formVersionId === form?.id);
   const latest = data.snapshots.filter((snapshot) => snapshot.unitId === dashboardUnit.id && snapshot.formVersionId === form?.id && snapshot.snapshotKind === "indicator_value" && snapshot.valueStatus === "informed" && snapshot.numericValue !== null).sort((a, b) => b.referenceYear - a.referenceYear || b.referenceMonth - a.referenceMonth || Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
   const readLatest = (code: string) => {
-    const indicator = indicators.find((candidate) => candidate.code === code);
+    // Os indicadores de atendimento usam o prefixo `quantidade_` nas
+    // migrações do RMA. Mantemos o fallback por trecho para que o mapa
+    // continue funcionando caso o código seja versionado no futuro.
+    const indicator = indicators.find((candidate) => candidate.code === code)
+      ?? indicators.find((candidate) => candidate.code.includes(code));
     const snapshot = latest.find((candidate) => candidate.indicatorId === indicator?.id);
     return snapshot ? { value: formatMetric(snapshot.numericValue ?? 0), detail: `${monthName(snapshot.referenceMonth)}/${snapshot.referenceYear}` } : { value: "—", detail: "sem lançamento" };
   };
-  const attendance = readLatest(unit.type === "CRAS" ? "rma_2026_atendimentos_cras" : unit.type === "CREAS" ? "rma_2026_atendimentos_creas" : "rma_2026_atendimentos_centro_pop");
+  const attendance = readLatest(unit.type === "CRAS" ? "rma_2026_quantidade_atendimentos_cras" : unit.type === "CREAS" ? "rma_2026_quantidade_atendimentos_creas" : "rma_2026_quantidade_atendimentos_centro_pop");
   const followUp = unit.type === "CRAS" ? readLatest("rma_2026_familias_paif") : unit.type === "CREAS" ? readLatest("rma_2026_familias_paefi") : null;
   return [
     { label: "Último atendimento", value: attendance.value, detail: attendance.detail },
