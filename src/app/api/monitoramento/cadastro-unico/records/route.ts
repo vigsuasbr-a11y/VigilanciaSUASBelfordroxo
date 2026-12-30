@@ -28,12 +28,13 @@ export async function GET(request: Request) {
   const unit = clean(url.searchParams.get("unit"));
   const procedure = clean(url.searchParams.get("procedure"));
   const status = clean(url.searchParams.get("status"));
+  const search = clean(url.searchParams.get("search"));
   const from = year && month ? new Date(Date.UTC(year, month - 1, 1)).toISOString() : year ? new Date(Date.UTC(year, 0, 1)).toISOString() : null;
   const to = year && month ? new Date(Date.UTC(year, month, 1)).toISOString() : year ? new Date(Date.UTC(year + 1, 0, 1)).toISOString() : null;
 
   let query = admin
     .from("cadastro_unico_records")
-    .select("id, attended_at, source_system, source_row, unit_name, procedure_code, benefit_status, single_person_family, updated_at", { count: "exact" })
+    .select("id, attended_at, source_system, source_row, unit_name, procedure_code, benefit_status, reason, single_person_family, updated_at", { count: "exact" })
     .eq("source_system", source)
     .order("attended_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
@@ -43,6 +44,7 @@ export async function GET(request: Request) {
   if (unit) query = query.eq("unit_name", unit);
   if (procedure) query = query.eq("procedure_code", procedure);
   if (status) query = query.eq("benefit_status", status);
+  if (search) query = query.or(`unit_name.ilike.%${escapeFilter(search)}%,procedure_code.ilike.%${escapeFilter(search)}%,benefit_status.ilike.%${escapeFilter(search)}%,reason.ilike.%${escapeFilter(search)}%`);
 
   const result = await query;
   if (result.error) return NextResponse.json({ ok: false, error: "records_unavailable" }, { status: 503 });
@@ -76,10 +78,15 @@ function clean(value: string | null) {
   return text && text !== "all" ? text : null;
 }
 
-function qualityFlags(record: { unit_name: string; procedure_code: string; benefit_status: string }) {
+function escapeFilter(value: string) {
+  return value.replace(/[(),%]/g, " ").trim();
+}
+
+function qualityFlags(record: { unit_name: string; procedure_code: string; benefit_status: string; source_system: string; reason: string | null }) {
   const flags: string[] = [];
   if (!record.unit_name?.trim()) flags.push("unidade ausente");
   if (!record.procedure_code?.trim()) flags.push("procedimento ausente");
   if (!record.benefit_status?.trim()) flags.push("situação ausente");
+  if (record.source_system === SOURCES.reversals && !record.reason?.trim()) flags.push("motivo ausente");
   return flags;
 }

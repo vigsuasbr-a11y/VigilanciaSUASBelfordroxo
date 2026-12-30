@@ -14,6 +14,7 @@ const recordSchema = z.object({
   unit_name: z.string().trim().min(1).max(160),
   procedure: z.string().trim().min(1).max(80),
   benefit_status: z.string().trim().min(1).max(120),
+  reason: z.string().trim().max(1000).nullable().optional(),
   single_person_family: z.boolean().nullable(),
   has_personal_data: z.literal(false),
 });
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
     unit_name: normalizeUnitName(record.unit_name),
     procedure_code: record.procedure,
     benefit_status: record.benefit_status,
+    reason: record.reason ?? null,
     single_person_family: record.single_person_family,
     last_sync_batch_id: batch.data.id,
   }));

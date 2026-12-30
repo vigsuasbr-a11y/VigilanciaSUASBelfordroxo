@@ -12,9 +12,22 @@
  */
 
 const CONFIG = Object.freeze({
-  sourceSheetName: 'Registro de atendimento',
-  headerRow: 4,
-  firstDataRow: 5,
+  sources: [
+    {
+      sheetName: 'Registro de atendimento',
+      sourceSystem: 'google_sheets_cadastro_unico',
+      headerRow: 4,
+      firstDataRow: 5,
+      cursorProperty: 'CADUNICO_SYNC_CURSOR',
+    },
+    {
+      sheetName: 'Registro de Reversão',
+      sourceSystem: 'google_sheets_cadastro_unico_reversoes',
+      headerRow: 1,
+      firstDataRow: 2,
+      cursorProperty: 'CADUNICO_REVERSAL_SYNC_CURSOR',
+    },
+  ],
   batchSize: 100,
   lockTimeoutMs: 30_000,
   retryLimit: 3,
@@ -64,10 +77,11 @@ function onFormSubmit(event) {
   }
 
   const sheet = event.range.getSheet();
-  if (sheet.getName() !== CONFIG.sourceSheetName) return;
+  const source = obterFonte_(sheet.getName());
+  if (!source) return;
 
   const rowNumber = event.range.getRow();
-  const record = construirRegistro_(sheet, rowNumber);
+  const record = construirRegistro_(sheet, rowNumber, source);
   enviarLoteComRetentativa_([record]);
   PropertiesService.getScriptProperties().setProperty(
     CONFIG.properties.lastSync,
@@ -80,37 +94,18 @@ function importarHistorico() {
   const lock = LockService.getScriptLock();
   lock.waitLock(CONFIG.lockTimeoutMs);
   try {
-    const sheet = abrirPlanilha_().getSheetByName(CONFIG.sourceSheetName);
-    if (!sheet) throw new Error(`A aba "${CONFIG.sourceSheetName}" não foi encontrada.`);
-
-    const lastRow = sheet.getLastRow();
-    const firstRow = CONFIG.firstDataRow;
     let imported = 0;
     let rejected = 0;
 
-    for (let row = firstRow; row <= lastRow; row += CONFIG.batchSize) {
-      const endRow = Math.min(row + CONFIG.batchSize - 1, lastRow);
-      const records = [];
+    const results = CONFIG.sources.map((source) => {
+      const result = importarFonte_(source);
+      imported += result.imported;
+      rejected += result.rejected;
+      return result;
+    });
 
-      for (let current = row; current <= endRow; current += 1) {
-        try {
-          const record = construirRegistro_(sheet, current);
-          if (record) records.push(record);
-        } catch (error) {
-          rejeitarLinha_(current, error);
-          rejected += 1;
-        }
-      }
-
-      if (records.length) {
-        const result = enviarLoteComRetentativa_(records);
-        imported += Number(result.accepted || records.length);
-        rejected += Number(result.rejected || 0);
-      }
-    }
-
-    registrarResultadoLocal_('importacao_inicial', { imported, rejected, lastRow });
-    return { imported, rejected, lastRow };
+    registrarResultadoLocal_('importacao_inicial', { imported, rejected, results });
+    return { imported, rejected, results };
   } finally {
     lock.releaseLock();
   }
@@ -122,44 +117,12 @@ function sincronizarPendentes() {
   if (!lock.tryLock(CONFIG.lockTimeoutMs)) return { skipped: true };
 
   try {
-    const properties = PropertiesService.getScriptProperties();
-    const sheet = abrirPlanilha_().getSheetByName(CONFIG.sourceSheetName);
-    if (!sheet) throw new Error(`A aba "${CONFIG.sourceSheetName}" não foi encontrada.`);
+    const results = CONFIG.sources.map((source) => sincronizarFonte_(source));
+    const accepted = results.reduce((total, result) => total + result.accepted, 0);
+    const rejected = results.reduce((total, result) => total + result.rejected, 0);
 
-    const lastRow = sheet.getLastRow();
-    let cursor = Number(properties.getProperty(CONFIG.properties.syncCursor) || CONFIG.firstDataRow);
-    cursor = Math.max(cursor, CONFIG.firstDataRow);
-    const records = [];
-
-    for (let row = cursor; row <= lastRow; row += 1) {
-      try {
-        const record = construirRegistro_(sheet, row);
-        if (record) records.push(record);
-      } catch (error) {
-        rejeitarLinha_(row, error);
-      }
-    }
-
-    let accepted = 0;
-    let rejected = 0;
-    for (let index = 0; index < records.length; index += CONFIG.batchSize) {
-      const result = enviarLoteComRetentativa_(records.slice(index, index + CONFIG.batchSize));
-      accepted += Number(result.accepted || 0);
-      rejected += Number(result.rejected || 0);
-    }
-
-    properties.setProperties({
-      [CONFIG.properties.syncCursor]: String(lastRow + 1),
-      [CONFIG.properties.lastSync]: new Date().toISOString(),
-    }, false);
-
-    registrarResultadoLocal_('sincronizacao_periodica', {
-      accepted,
-      rejected,
-      cursorBefore: cursor,
-      cursorAfter: lastRow + 1,
-    });
-    return { accepted, rejected, cursorBefore: cursor, cursorAfter: lastRow + 1 };
+    registrarResultadoLocal_('sincronizacao_periodica', { accepted, rejected, results });
+    return { accepted, rejected, results };
   } finally {
     lock.releaseLock();
   }
@@ -177,11 +140,78 @@ function testarConexao() {
   return response;
 }
 
-function construirRegistro_(sheet, rowNumber) {
-  const headers = obterCabecalhos_(sheet);
+function importarFonte_(source) {
+  const sheet = abrirPlanilha_().getSheetByName(source.sheetName);
+  if (!sheet) throw new Error(`A aba "${source.sheetName}" não foi encontrada.`);
+
+  const lastRow = sheet.getLastRow();
+  let imported = 0;
+  let rejected = 0;
+  for (let row = source.firstDataRow; row <= lastRow; row += CONFIG.batchSize) {
+    const endRow = Math.min(row + CONFIG.batchSize - 1, lastRow);
+    const records = [];
+    for (let current = row; current <= endRow; current += 1) {
+      try {
+        const record = construirRegistro_(sheet, current, source);
+        if (record) records.push(record);
+      } catch (error) {
+        rejeitarLinha_(current, error);
+        rejected += 1;
+      }
+    }
+    if (records.length) {
+      const result = enviarLoteComRetentativa_(records);
+      imported += Number(result.accepted || records.length);
+      rejected += Number(result.rejected || 0);
+    }
+  }
+  return { source: source.sourceSystem, imported, rejected, lastRow };
+}
+
+function sincronizarFonte_(source) {
+  const properties = PropertiesService.getScriptProperties();
+  const sheet = abrirPlanilha_().getSheetByName(source.sheetName);
+  if (!sheet) throw new Error(`A aba "${source.sheetName}" não foi encontrada.`);
+
+  const lastRow = sheet.getLastRow();
+  let cursor = Number(properties.getProperty(source.cursorProperty) || source.firstDataRow);
+  cursor = Math.max(cursor, source.firstDataRow);
+  const records = [];
+  for (let row = cursor; row <= lastRow; row += 1) {
+    try {
+      const record = construirRegistro_(sheet, row, source);
+      if (record) records.push(record);
+    } catch (error) {
+      rejeitarLinha_(row, error);
+    }
+  }
+
+  let accepted = 0;
+  let rejected = 0;
+  for (let index = 0; index < records.length; index += CONFIG.batchSize) {
+    const result = enviarLoteComRetentativa_(records.slice(index, index + CONFIG.batchSize));
+    accepted += Number(result.accepted || 0);
+    rejected += Number(result.rejected || 0);
+  }
+
+  properties.setProperties({
+    [source.cursorProperty]: String(lastRow + 1),
+    [CONFIG.properties.lastSync]: new Date().toISOString(),
+  }, false);
+  return { source: source.sourceSystem, accepted, rejected, cursorBefore: cursor, cursorAfter: lastRow + 1 };
+}
+
+function obterFonte_(sheetName) {
+  return CONFIG.sources.find((source) => source.sheetName === sheetName) || null;
+}
+
+function construirRegistro_(sheet, rowNumber, source) {
+  const headers = obterCabecalhos_(sheet, source.headerRow);
   const lastColumn = sheet.getLastColumn();
   const values = sheet.getRange(rowNumber, 1, 1, lastColumn).getValues()[0];
-  const raw = mapearLinha_(headers, values);
+  const raw = source.sourceSystem === 'google_sheets_cadastro_unico_reversoes'
+    ? mapearLinhaReversao_(headers, values)
+    : mapearLinha_(headers, values);
 
   if (Object.values(raw).every((value) => String(value ?? '').trim() === '')) return null;
 
@@ -189,22 +219,30 @@ function construirRegistro_(sheet, rowNumber) {
   if (!occurredAt) throw new Error('Data e hora inválida ou ausente.');
 
   const equipment = normalizarTexto_(raw.equipamento);
-  const procedure = normalizarProcedimento_(raw.procedimento);
-  const benefitStatus = normalizarSituacaoBeneficio_(raw['situacao atual do beneficio']);
+  const procedure = source.sourceSystem === 'google_sheets_cadastro_unico_reversoes'
+    ? 'pedido_reversao'
+    : normalizarProcedimento_(raw.procedimento);
+  const benefitStatus = source.sourceSystem === 'google_sheets_cadastro_unico_reversoes'
+    ? normalizarSituacaoBeneficio_(raw['situacao do pedido'])
+    : normalizarSituacaoBeneficio_(raw['situacao atual do beneficio']);
   const family = normalizarBooleano_(raw['familia unipessoal']);
+  const reason = source.sourceSystem === 'google_sheets_cadastro_unico_reversoes'
+    ? normalizarTexto_(raw.motivo) || null
+    : null;
 
   // Hash local: o backend recebe apenas o identificador, nunca o CPF/NIS bruto.
   const sourceId = gerarSourceId_(raw, rowNumber, occurredAt);
 
   return {
     source_id: sourceId,
-    source_system: 'google_sheets_cadastro_unico',
+    source_system: source.sourceSystem,
     source_row: rowNumber,
     source_updated_at: new Date().toISOString(),
     attended_at: occurredAt.toISOString(),
     unit_name: equipment,
     procedure,
     benefit_status: benefitStatus,
+    reason,
     single_person_family: family,
     has_personal_data: false,
   };
@@ -262,9 +300,28 @@ function abrirPlanilha_() {
   return SpreadsheetApp.openById(id);
 }
 
-function obterCabecalhos_(sheet) {
-  return sheet.getRange(CONFIG.headerRow, 1, 1, sheet.getLastColumn()).getValues()[0]
+function obterCabecalhos_(sheet, headerRow) {
+  return sheet.getRange(headerRow, 1, 1, sheet.getLastColumn()).getValues()[0]
     .map((header) => normalizarCabecalho_(header));
+}
+
+function mapearLinhaReversao_(headers, values) {
+  const row = mapearLinha_(headers, values);
+  // A aba de reversão atualmente usa cabeçalhos genéricos (Coluna 1, Coluna 2...).
+  // O mapeamento posicional mantém a integração estável sem enviar dados pessoais.
+  return {
+    ...row,
+    'data e hora': values[0],
+    'nome do responsavel familiar': values[1],
+    cpf: values[2],
+    nis: values[3],
+    equipamento: values[4],
+    'nome do adm ou tecnico': values[5],
+    'cpf do administrativo': values[6],
+    'situacao do pedido': values[7],
+    motivo: values[8],
+    procedimento: 'pedido_reversao',
+  };
 }
 
 function mapearLinha_(headers, values) {
