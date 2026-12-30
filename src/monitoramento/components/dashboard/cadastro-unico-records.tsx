@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, ClipboardCheck, Database, Eye, RefreshCcw, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Database, Eye, RefreshCcw, SlidersHorizontal, X } from "lucide-react";
 
 type RecordRow = {
   id: string;
@@ -72,13 +72,13 @@ export function CadastroUnicoRecords() {
 
     <section className="grid gap-3 rounded-[18px] border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)] @3xl:grid-cols-6">
       <label className="@3xl:col-span-2"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Base</span><div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1"><button type="button" onClick={() => { setSource("attendance"); setPage(1); }} className={`rounded-lg px-3 py-2 text-sm font-semibold ${source === "attendance" ? "bg-white text-blue-800 shadow-sm" : "text-slate-600"}`}>Atendimentos</button><button type="button" onClick={() => { setSource("reversals"); setPage(1); }} className={`rounded-lg px-3 py-2 text-sm font-semibold ${source === "reversals" ? "bg-white text-blue-800 shadow-sm" : "text-slate-600"}`}>Reversões</button></div></label>
-      <Field label="Ano"><select value={filters.year} onChange={(event) => setFilter("year", event.target.value)}><option>{year}</option></select></Field>
-      <Field label="Mês"><select value={filters.month} onChange={(event) => setFilter("month", event.target.value)}>{MONTHS.map((month, index) => <option key={month} value={String(index)}>{month}</option>)}</select></Field>
-      <Field label="Procedimento"><select value={filters.procedure} onChange={(event) => setFilter("procedure", event.target.value)}>{PROCEDURES.filter(([value]) => source === "reversals" ? value === "all" || value === "pedido_reversao" : value !== "pedido_reversao").map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-      <Field label="Situação"><select value={filters.status} onChange={(event) => setFilter("status", event.target.value)}>{STATUS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-      <Field className="@3xl:col-span-2" label="Unidade"><select value={filters.unit} onChange={(event) => setFilter("unit", event.target.value)}><option value="all">Todas as unidades</option>{units.map((unit) => <option key={unit}>{unit}</option>)}</select></Field>
+      <SelectField label="Ano" value={filters.year} onChange={(value) => setFilter("year", value)}><option>{year}</option></SelectField>
+      <SelectField label="Mês" value={filters.month} onChange={(value) => setFilter("month", value)}>{MONTHS.map((month, index) => <option key={month} value={String(index)}>{month}</option>)}</SelectField>
+      <SelectField label="Procedimento" value={filters.procedure} onChange={(value) => setFilter("procedure", value)}>{PROCEDURES.filter(([value]) => source === "reversals" ? value === "all" || value === "pedido_reversao" : value !== "pedido_reversao").map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SelectField>
+      <SelectField label="Situação" value={filters.status} onChange={(value) => setFilter("status", value)}>{STATUS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SelectField>
+      <SelectField className="@3xl:col-span-2" label="Unidade" value={filters.unit} onChange={(value) => setFilter("unit", value)}><option value="all">Todas as unidades</option>{units.map((unit) => <option key={unit}>{unit}</option>)}</SelectField>
       <label className="@3xl:col-span-4"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Busca rápida</span><div className="relative"><SearchIcon /><input value={filters.search} onChange={(event) => setFilter("search", event.target.value)} placeholder="Pesquisar unidade, situação, procedimento ou motivo…" className="h-11 w-full rounded-xl border border-blue-100 bg-white pl-10 pr-3 text-sm text-blue-950 shadow-sm outline-none focus:border-blue-400" /></div></label>
-      <button type="button" onClick={() => { setPage(1); setFilters({ year, month: "0", unit: "all", procedure: "all", status: "all", search: "" }); }} className="self-end rounded-xl border border-blue-200 px-3 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-50">Limpar filtros</button>
+      <button type="button" onClick={() => { setPage(1); setFilters({ year, month: "0", unit: "all", procedure: "all", status: "all", search: "" }); }} className="inline-flex min-h-11 items-center justify-center gap-2 self-end rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-semibold text-blue-800 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-1"><SlidersHorizontal className="h-4 w-4" /> Limpar filtros</button>
     </section>
 
     <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-3"><Stat icon={<Database className="h-5 w-5" />} label="Registros encontrados" value={formatNumber(total)} note={title} /><Stat icon={<ClipboardCheck className="h-5 w-5" />} label="Página atual" value={`${page} de ${pages}`} note="50 registros por página" /><Stat icon={<AlertTriangle className="h-5 w-5" />} label="Conferência" value="Detalhada" note="clique em um registro para ver o motivo" /></section>
@@ -90,6 +90,15 @@ export function CadastroUnicoRecords() {
 }
 
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) { return <label className={`block min-w-0 ${className}`}><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>{children}</label>; }
+function SelectField({ label, value, onChange, children, className = "" }: { label: string; value: string; onChange: (value: string) => void; children: React.ReactNode; className?: string }) {
+  const active = value !== "0" && value !== "all";
+  return <Field label={label} className={className}><span className="relative block">
+    <select value={value} onChange={(event) => onChange(event.target.value)} className={`h-11 w-full cursor-pointer appearance-none rounded-xl border bg-gradient-to-b from-white to-slate-50 px-3 pr-10 text-sm font-medium text-blue-950 shadow-sm outline-none transition hover:border-blue-300 hover:shadow-md focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:ring-offset-1 ${active ? "border-blue-400 bg-blue-50/40" : "border-blue-100"}`}>
+      {children}
+    </select>
+    <ChevronDown aria-hidden="true" className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 transition-colors ${active ? "text-blue-700" : "text-slate-500"}`} />
+  </span></Field>;
+}
 function Stat({ icon, label, value, note }: { icon: React.ReactNode; label: string; value: string; note: string }) { return <article className="min-w-0 rounded-2xl border border-blue-100 bg-white p-4 shadow-[var(--shadow-card)]"><span className="text-blue-700">{icon}</span><p className="mt-2 text-sm font-semibold text-slate-600">{label}</p><p className="mt-1 truncate text-2xl font-extrabold text-blue-950">{value}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></article>; }
 function formatNumber(value: number) { return new Intl.NumberFormat("pt-BR").format(value); }
 function formatDate(value: string) { return new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); }
