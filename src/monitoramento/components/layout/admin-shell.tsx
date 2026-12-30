@@ -64,6 +64,12 @@ const navSections: ServerNavSection[] = [
         label: "Cadastro Único",
         permissions: ["dashboard.view"],
       },
+      {
+        href: "/monitoramento/territorio" as Route,
+        icon: "map",
+        label: "Mapa Territorial",
+        permissions: ["dashboard.view"],
+      },
     ],
   },
   {
