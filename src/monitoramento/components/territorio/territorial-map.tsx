@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Building2, Home, MapPinned, Phone, Search, UsersRound } from "lucide-react";
+import { Building2, ExternalLink, FileDown, Home, MapPinned, Phone, Search, UsersRound } from "lucide-react";
+import type { ExecutiveDashboardData } from "@/monitoramento/services/executive-dashboard";
 
 type UnitType = "CRAS" | "CREAS" | "Centro POP";
 
@@ -45,13 +46,15 @@ const typeMeta: Record<UnitType, { color: string; light: string; icon: typeof Ho
   "Centro POP": { color: "#7c3aed", light: "#f3edff", icon: UsersRound },
 };
 
-export function TerritorialMap() {
+export function TerritorialMap({ data }: { data?: ExecutiveDashboardData }) {
   const mapElement = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<import("leaflet").Map | null>(null);
   const markerLayer = useRef<import("leaflet").LayerGroup | null>(null);
+  const densityLayer = useRef<import("leaflet").LayerGroup | null>(null);
   const [typeFilter, setTypeFilter] = useState<"Todos" | UnitType>("Todos");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<TerritorialUnit | null>(null);
+  const [showDensity, setShowDensity] = useState(false);
 
   const filteredUnits = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("pt-BR");
@@ -78,6 +81,7 @@ export function TerritorialMap() {
       }).addTo(map);
       mapInstance.current = map;
       markerLayer.current = leaflet.layerGroup().addTo(map);
+      densityLayer.current = leaflet.layerGroup().addTo(map);
       window.setTimeout(() => map.invalidateSize(), 50);
     }
 
@@ -92,6 +96,7 @@ export function TerritorialMap() {
       const leaflet = (await import("leaflet")).default;
       if (cancelled || !markerLayer.current) return;
       markerLayer.current.clearLayers();
+      densityLayer.current?.clearLayers();
       const bounds = leaflet.latLngBounds([]);
 
       filteredUnits.forEach((unit) => {
@@ -115,6 +120,21 @@ export function TerritorialMap() {
         bounds.extend([unit.lat, unit.lon]);
       });
 
+      if (showDensity && densityLayer.current) {
+        const centers = filteredUnits.filter((unit) => unit.type !== "Centro POP");
+        centers.forEach((unit) => {
+          const meta = typeMeta[unit.type];
+          leaflet.circle([unit.lat, unit.lon], {
+            color: meta.color,
+            fillColor: meta.color,
+            fillOpacity: 0.08,
+            opacity: 0.35,
+            radius: 900,
+            weight: 1,
+          }).addTo(densityLayer.current!);
+        });
+      }
+
       if (filteredUnits.length && mapInstance.current && bounds.isValid()) {
         mapInstance.current.fitBounds(bounds, { padding: [28, 28], maxZoom: 13 });
       }
@@ -122,12 +142,19 @@ export function TerritorialMap() {
 
     void drawMarkers();
     return () => { cancelled = true; };
-  }, [filteredUnits, selected]);
+  }, [filteredUnits, selected, showDensity]);
 
   function focusUnit(unit: TerritorialUnit) {
     setSelected(unit);
     mapInstance.current?.setView([unit.lat, unit.lon], 15, { animate: true });
   }
+
+  function openRoute(unit: TerritorialUnit) {
+    const destination = encodeURIComponent(`${unit.address}, Belford Roxo, RJ`);
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${destination}`, "_blank", "noopener,noreferrer");
+  }
+
+  const selectedMetrics = selected && data ? getSelectedMetrics(selected, data) : null;
 
   return (
     <div className="space-y-5">
@@ -156,7 +183,7 @@ export function TerritorialMap() {
 
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.75fr)]">
         <div className="relative min-h-[520px] overflow-hidden rounded-[22px] border border-blue-100 bg-[#dceaf5] shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
-          <div className="absolute left-4 top-4 z-[500] rounded-xl border border-white/70 bg-white/95 px-3 py-2 text-xs font-semibold text-slate-600 shadow-lg backdrop-blur">Belford Roxo · mapa real</div>
+          <div className="absolute left-4 top-4 z-[500] flex flex-wrap items-center gap-2 rounded-xl border border-white/70 bg-white/95 px-3 py-2 text-xs font-semibold text-slate-600 shadow-lg backdrop-blur"><span>Belford Roxo · mapa real</span><button className={`rounded-lg px-2.5 py-1 transition ${showDensity ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-700"}`} onClick={() => setShowDensity((current) => !current)} type="button">{showDensity ? "Ocultar concentração" : "Ver concentração"}</button></div>
           <div className="h-[520px] w-full" ref={mapElement} />
           <div className="absolute bottom-4 left-4 z-[500] flex flex-wrap gap-2 rounded-xl border border-white/70 bg-white/95 p-2 text-xs font-semibold text-slate-600 shadow-lg backdrop-blur">
             {(Object.keys(typeMeta) as UnitType[]).map((type) => <span className="inline-flex items-center gap-1.5" key={type}><i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: typeMeta[type].color }} />{type}</span>)}
@@ -176,7 +203,36 @@ export function TerritorialMap() {
         </div>
       </section>
 
-      {selected ? <section className="rounded-[20px] border border-blue-100 bg-white p-5 shadow-[0_14px_34px_rgba(15,23,42,0.06)]"><div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-600">Unidade selecionada</p><h2 className="mt-1 text-xl font-extrabold text-blue-950">{selected.name}</h2></div><span className="rounded-full px-3 py-1 text-xs font-bold" style={{ backgroundColor: typeMeta[selected.type].light, color: typeMeta[selected.type].color }}>{selected.type}</span></div><div className="mt-4 grid gap-3 text-sm text-slate-600 sm:grid-cols-2"><p className="flex items-start gap-2"><MapPinned className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />{selected.address} - Belford Roxo/RJ</p>{selected.phone ? <p className="flex items-start gap-2"><Phone className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />{selected.phone}</p> : null}</div></section> : null}
+      {selected ? <section className="rounded-[20px] border border-blue-100 bg-white p-5 shadow-[0_14px_34px_rgba(15,23,42,0.06)]"><div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-600">Unidade selecionada</p><h2 className="mt-1 text-xl font-extrabold text-blue-950">{selected.name}</h2></div><div className="flex flex-wrap gap-2"><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">Ativa</span><span className="rounded-full px-3 py-1 text-xs font-bold" style={{ backgroundColor: typeMeta[selected.type].light, color: typeMeta[selected.type].color }}>{selected.type}</span></div></div><div className="mt-4 grid gap-3 text-sm text-slate-600 sm:grid-cols-2"><p className="flex items-start gap-2"><MapPinned className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />{selected.address} - Belford Roxo/RJ</p>{selected.phone ? <p className="flex items-start gap-2"><Phone className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />{selected.phone}</p> : null}</div>{selectedMetrics ? <div className="mt-4 grid gap-3 sm:grid-cols-3">{selectedMetrics.map((metric) => <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3" key={metric.label}><p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{metric.label}</p><p className="mt-1 text-lg font-extrabold text-blue-950">{metric.value}</p><p className="mt-0.5 text-xs text-slate-500">{metric.detail}</p></div>)}</div> : null}<div className="mt-4 flex flex-wrap gap-2"><button className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-3.5 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-700/20 transition hover:bg-blue-800" onClick={() => openRoute(selected)} type="button"><ExternalLink className="h-4 w-4" />Abrir rota</button><button className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-50" onClick={() => window.print()} type="button"><FileDown className="h-4 w-4" />Imprimir / PDF</button></div></section> : null}
     </div>
   );
 }
+
+function getSelectedMetrics(unit: TerritorialUnit, data: ExecutiveDashboardData) {
+  const normalized = normalizeName(unit.name);
+  const dashboardUnit = data.units.find((candidate) => {
+    const candidateName = normalizeName(`${candidate.name} ${candidate.fullName}`);
+    return candidateName.includes(normalized.replace("cras ", "")) || normalized.includes(candidateName.replace("cras ", ""));
+  });
+  if (!dashboardUnit) return null;
+
+  const form = data.formVersions.find((candidate) => candidate.code === "rma-2026-v1");
+  const indicators = data.indicators.filter((indicator) => indicator.formVersionId === form?.id);
+  const latest = data.snapshots.filter((snapshot) => snapshot.unitId === dashboardUnit.id && snapshot.formVersionId === form?.id && snapshot.snapshotKind === "indicator_value" && snapshot.valueStatus === "informed" && snapshot.numericValue !== null).sort((a, b) => b.referenceYear - a.referenceYear || b.referenceMonth - a.referenceMonth || Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+  const readLatest = (code: string) => {
+    const indicator = indicators.find((candidate) => candidate.code === code);
+    const snapshot = latest.find((candidate) => candidate.indicatorId === indicator?.id);
+    return snapshot ? { value: formatMetric(snapshot.numericValue ?? 0), detail: `${monthName(snapshot.referenceMonth)}/${snapshot.referenceYear}` } : { value: "—", detail: "sem lançamento" };
+  };
+  const attendance = readLatest(unit.type === "CRAS" ? "rma_2026_atendimentos_cras" : unit.type === "CREAS" ? "rma_2026_atendimentos_creas" : "rma_2026_atendimentos_centro_pop");
+  const followUp = unit.type === "CRAS" ? readLatest("rma_2026_familias_paif") : unit.type === "CREAS" ? readLatest("rma_2026_familias_paefi") : null;
+  return [
+    { label: "Último atendimento", value: attendance.value, detail: attendance.detail },
+    ...(followUp ? [{ label: unit.type === "CRAS" ? "Famílias PAIF" : "Famílias PAEFI", value: followUp.value, detail: followUp.detail }] : []),
+    { label: "Atualização", value: latest[0] ? `${monthName(latest[0].referenceMonth)}/${latest[0].referenceYear}` : "—", detail: latest[0] ? "último RMA publicado" : "sem lançamento" },
+  ];
+}
+
+function normalizeName(value: string) { return value.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); }
+function monthName(month: number) { return ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"][month - 1] ?? "—"; }
+function formatMetric(value: number) { return new Intl.NumberFormat("pt-BR").format(value); }
