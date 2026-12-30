@@ -34,7 +34,7 @@ export async function GET(request: Request) {
 
   let query = admin
     .from("cadastro_unico_records")
-    .select("id, attended_at, source_system, source_row, unit_name, procedure_code, benefit_status, reason, single_person_family, updated_at", { count: "exact" })
+    .select("id, attended_at, source_system, source_row, unit_name, person_name, person_cpf, person_nis, attendant_name, procedure_code, benefit_status, reason, single_person_family, updated_at", { count: "exact" })
     .eq("source_system", source)
     .order("attended_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
   if (unit) query = query.eq("unit_name", unit);
   if (procedure) query = query.eq("procedure_code", procedure);
   if (status) query = query.eq("benefit_status", status);
-  if (search) query = query.or(`unit_name.ilike.%${escapeFilter(search)}%,procedure_code.ilike.%${escapeFilter(search)}%,benefit_status.ilike.%${escapeFilter(search)}%,reason.ilike.%${escapeFilter(search)}%`);
+  if (search) query = query.or(`unit_name.ilike.%${escapeFilter(search)}%,person_name.ilike.%${escapeFilter(search)}%,person_cpf.ilike.%${escapeFilter(search)}%,person_nis.ilike.%${escapeFilter(search)}%,attendant_name.ilike.%${escapeFilter(search)}%,procedure_code.ilike.%${escapeFilter(search)}%,benefit_status.ilike.%${escapeFilter(search)}%,reason.ilike.%${escapeFilter(search)}%`);
 
   const result = await query;
   if (result.error) return NextResponse.json({ ok: false, error: "records_unavailable" }, { status: 503 });

@@ -12,11 +12,15 @@ const recordSchema = z.object({
   source_updated_at: z.string().datetime().nullable().optional(),
   attended_at: z.string().datetime(),
   unit_name: z.string().trim().min(1).max(160),
+  person_name: z.string().trim().max(160).nullable().optional(),
+  person_cpf: z.string().trim().max(32).nullable().optional(),
+  person_nis: z.string().trim().max(32).nullable().optional(),
+  attendant_name: z.string().trim().max(160).nullable().optional(),
   procedure: z.string().trim().min(1).max(80),
   benefit_status: z.string().trim().min(1).max(120),
   reason: z.string().trim().max(1000).nullable().optional(),
   single_person_family: z.boolean().nullable(),
-  has_personal_data: z.literal(false),
+  has_personal_data: z.boolean().optional(),
 });
 
 const payloadSchema = z.object({
@@ -63,6 +67,10 @@ export async function POST(request: Request) {
     source_updated_at: record.source_updated_at ?? null,
     attended_at: record.attended_at,
     unit_name: normalizeUnitName(record.unit_name),
+    person_name: record.person_name ?? null,
+    person_cpf: record.person_cpf ?? null,
+    person_nis: record.person_nis ?? null,
+    attendant_name: record.attendant_name ?? null,
     procedure_code: record.procedure,
     benefit_status: record.benefit_status,
     reason: record.reason ?? null,

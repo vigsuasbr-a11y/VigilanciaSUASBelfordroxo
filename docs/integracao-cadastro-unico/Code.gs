@@ -6,9 +6,9 @@
  * arquivo. Use a função configurarPropriedades() uma única vez e depois remova
  * os valores de exemplo do editor.
  *
- * Dados pessoais não são enviados. O CPF/NIS, quando disponíveis, servem
- * somente para gerar um identificador hash estável localmente, necessário para
- * evitar duplicidades e detectar alterações na planilha.
+ * Os dados pessoais são enviados somente para a Central de Registros autenticada
+ * e são usados para conferência operacional. Eles não aparecem no dashboard
+ * público nem são enviados para outras telas.
  */
 
 const CONFIG = Object.freeze({
@@ -229,8 +229,11 @@ function construirRegistro_(sheet, rowNumber, source) {
   const reason = source.sourceSystem === 'google_sheets_cadastro_unico_reversoes'
     ? normalizarTexto_(raw.motivo) || null
     : null;
+  const personName = normalizarTexto_(raw['nome do responsavel familiar'] || raw['nome completo'] || raw.nome || raw['responsavel familiar']) || null;
+  const personCpf = normalizarTexto_(raw.cpf) || null;
+  const personNis = normalizarTexto_(raw.nis) || null;
+  const attendantName = normalizarTexto_(raw['nome do adm ou tecnico'] || raw['nome do administrativo'] || raw['nome do atendente'] || raw['profissional responsavel']) || null;
 
-  // Hash local: o backend recebe apenas o identificador, nunca o CPF/NIS bruto.
   const sourceId = gerarSourceId_(raw, rowNumber, occurredAt);
 
   return {
@@ -240,11 +243,15 @@ function construirRegistro_(sheet, rowNumber, source) {
     source_updated_at: new Date().toISOString(),
     attended_at: occurredAt.toISOString(),
     unit_name: equipment,
+    person_name: personName,
+    person_cpf: personCpf,
+    person_nis: personNis,
+    attendant_name: attendantName,
     procedure,
     benefit_status: benefitStatus,
     reason,
     single_person_family: family,
-    has_personal_data: false,
+    has_personal_data: Boolean(personName || personCpf || personNis || attendantName),
   };
 }
 
