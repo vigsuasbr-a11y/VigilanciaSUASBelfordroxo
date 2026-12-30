@@ -63,6 +63,23 @@ body {
   width: 34px;
 }
 
+.territorial-marker-wrapper-selected {
+  z-index: 1000 !important;
+}
+
+.territorial-marker-selected {
+  animation: territorial-marker-pulse 1.8s ease-out infinite;
+  border-color: #ffffff;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--marker-color) 25%, transparent), 0 8px 22px rgba(15, 23, 42, 0.34);
+  height: 46px;
+  width: 46px;
+}
+
+@keyframes territorial-marker-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
 html {
   scroll-behavior: smooth;
 }

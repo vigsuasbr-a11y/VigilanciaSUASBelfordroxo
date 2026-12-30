@@ -96,17 +96,22 @@ export function TerritorialMap() {
 
       filteredUnits.forEach((unit) => {
         const meta = typeMeta[unit.type];
+        const isSelected = selected?.id === unit.id;
         const marker = leaflet.marker([unit.lat, unit.lon], {
           icon: leaflet.divIcon({
-            className: "territorial-marker-wrapper",
-            html: `<span class="territorial-marker" style="--marker-color:${meta.color};--marker-light:${meta.light}">${unit.type === "CRAS" ? "C" : unit.type === "CREAS" ? "E" : "P"}</span>`,
-            iconSize: [34, 34],
-            iconAnchor: [17, 17],
+            className: isSelected ? "territorial-marker-wrapper territorial-marker-wrapper-selected" : "territorial-marker-wrapper",
+            html: `<span class="territorial-marker${isSelected ? " territorial-marker-selected" : ""}" style="--marker-color:${meta.color};--marker-light:${meta.light}">${unit.type === "CRAS" ? "C" : unit.type === "CREAS" ? "E" : "P"}</span>`,
+            iconSize: isSelected ? [46, 46] : [34, 34],
+            iconAnchor: isSelected ? [23, 23] : [17, 17],
           }),
         });
         marker.bindTooltip(unit.name, { direction: "top", offset: [0, -15] });
         marker.on("click", () => setSelected(unit));
         marker.addTo(markerLayer.current!);
+        if (isSelected) {
+          marker.openTooltip();
+          marker.setZIndexOffset(1000);
+        }
         bounds.extend([unit.lat, unit.lon]);
       });
 
@@ -117,7 +122,7 @@ export function TerritorialMap() {
 
     void drawMarkers();
     return () => { cancelled = true; };
-  }, [filteredUnits]);
+  }, [filteredUnits, selected]);
 
   function focusUnit(unit: TerritorialUnit) {
     setSelected(unit);
@@ -155,6 +160,7 @@ export function TerritorialMap() {
           <div className="h-[520px] w-full" ref={mapElement} />
           <div className="absolute bottom-4 left-4 z-[500] flex flex-wrap gap-2 rounded-xl border border-white/70 bg-white/95 p-2 text-xs font-semibold text-slate-600 shadow-lg backdrop-blur">
             {(Object.keys(typeMeta) as UnitType[]).map((type) => <span className="inline-flex items-center gap-1.5" key={type}><i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: typeMeta[type].color }} />{type}</span>)}
+            {selected ? <span className="inline-flex items-center gap-1.5 border-l border-slate-200 pl-2 text-blue-700"><i className="h-2.5 w-2.5 rounded-full border-2 border-blue-600 bg-white" />Selecionada</span> : null}
           </div>
         </div>
 
